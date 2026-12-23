@@ -220,7 +220,7 @@ class RobotClient(
     } catch (e: IOException) {
       val refused = e is SSLPeerUnverifiedException || generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
       throw if (refused) ReachException(Problem.CERTIFICATE, "Not a certificate that was confirmed", e)
-      else ReachException(Problem.UNREACHABLE, e.message ?: "No answer", e)
+      else ReachException(Problem.UNREACHABLE, "Nothing answers at $address: is the phone on the robot’s network, and the robot on?", e)
     } catch (e: IllegalArgumentException) {
       throw ReachException(Problem.UNREACHABLE, "Not an address: $address", e)
     }
