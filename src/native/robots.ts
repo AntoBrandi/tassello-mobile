@@ -46,4 +46,6 @@ export const discovery: Discovery = (listener) => {
   };
 };
 
+export const scan = (): Promise<string | null> => Native.scan();
+
 export const phoneName = (): string => Native.phoneName();

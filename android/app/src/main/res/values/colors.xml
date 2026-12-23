@@ -1,0 +1,5 @@
+<resources>
+    <!-- The page's, dark -->
+    <color name="icon_background">#0D1016</color>
+    <color name="scan_shade">#B3000000</color>
+</resources>

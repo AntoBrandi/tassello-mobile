@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { describe, type RobotCard } from '../robots/robot';
 import type { NearbyRobot } from '../robots/robot_list';
-import { Button } from './parts';
+import { Button, Notice } from './parts';
 import { useTheme } from './theme';
 
 function clock(time: number): string {
@@ -17,6 +17,7 @@ function clock(time: number): string {
 export function RobotsScreen({
   cards,
   nearby,
+  onAllow,
   onOpen,
   onRemove,
   onAdd,
@@ -25,6 +26,8 @@ export function RobotsScreen({
   cards: readonly RobotCard[];
   // Those the phone does not have
   nearby: readonly NearbyRobot[];
+  // Asks to reach the phone's networks; null: allowed already
+  onAllow: (() => void) | null;
   onOpen: (card: RobotCard) => void;
   onRemove: (card: RobotCard) => void;
   onAdd: () => void;
@@ -39,7 +42,15 @@ export function RobotsScreen({
         </Text>
         <Button label="Add" onPress={onAdd} />
       </View>
-      {cards.length === 0 && (
+      {onAllow && (
+        <>
+          <Notice tone="attention">
+            To find your robots and connect to them, Tassello needs Android’s permission to reach devices on your networks.
+          </Notice>
+          <Button label="Allow" onPress={onAllow} />
+        </>
+      )}
+      {cards.length === 0 && !onAllow && (
         <Text style={[styles.empty, { color: theme.muted }]}>
           {nearby.length > 0
             ? 'Add one of the robots found nearby.'

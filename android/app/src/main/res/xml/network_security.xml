@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Robots are at any address of the user's networks, and many serve HTTP: the app
+     says so before a password is typed. Whom the phone's owner trusts, a company's
+     authority for one, the app does too. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

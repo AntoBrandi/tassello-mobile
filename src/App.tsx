@@ -2,9 +2,10 @@
 // runs its code (docs of Tassello, mobile.md).
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { Alert, AppState, BackHandler, StatusBar, StyleSheet, useColorScheme } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, StatusBar, StyleSheet, useColorScheme } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import type { NetworkAccess } from './native/access';
 import type { RobotCard } from './robots/robot';
 import type { Discovery, NearbyRobot, RobotList } from './robots/robot_list';
 import { AddRobotScreen } from './screens/AddRobotScreen';
@@ -13,19 +14,48 @@ import { useTheme } from './screens/theme';
 
 type Place = { at: 'robots' } | { at: 'add'; address: string | null; link: string | null };
 
-export function App({ list, discovery }: { list: RobotList; discovery: Discovery }) {
+export function App({
+  list,
+  discovery,
+  access,
+  scan,
+}: {
+  list: RobotList;
+  discovery: Discovery;
+  access: NetworkAccess;
+  scan: () => Promise<string | null>;
+}) {
   const theme = useTheme();
   const scheme = useColorScheme();
   const cards = useSyncExternalStore(list.subscribe, list.snapshot);
   const [place, setPlace] = useState<Place>({ at: 'robots' });
   const [nearby, setNearby] = useState<readonly NearbyRobot[]>([]);
+  // To the phone's networks; null: not known yet
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+
+  // A robot's code opened with the app, by the phone's camera for one
+  useEffect(() => {
+    const follow = (link: string | null | undefined) => link && setPlace({ at: 'add', address: null, link });
+    void Linking.getInitialURL().then(follow);
+    const subscription = Linking.addEventListener('url', ({ url }) => follow(url));
+    return () => subscription.remove();
+  }, []);
+
+  // The user may change it in the phone's settings, and come back
+  useEffect(() => {
+    const check = () => void access.granted().then(setAllowed);
+    check();
+    const subscription = AppState.addEventListener('change', (state) => state === 'active' && check());
+    return () => subscription.remove();
+  }, [access]);
 
   // Asked, and looked for, while the list is on the screen
   const listed = place.at === 'robots';
+  const asking = listed && allowed === true;
   useEffect(() => {
     let stopLooking: (() => void) | null = null;
     const follow = (state: string | null | undefined) => {
-      if (listed && state === 'active') {
+      if (asking && state === 'active') {
         list.start();
         stopLooking ??= discovery((robots) => {
           setNearby(robots);
@@ -43,7 +73,7 @@ export function App({ list, discovery }: { list: RobotList; discovery: Discovery
       subscription.remove();
       follow(null);
     };
-  }, [list, discovery, listed]);
+  }, [list, discovery, asking]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -74,13 +104,21 @@ export function App({ list, discovery }: { list: RobotList; discovery: Discovery
           <RobotsScreen
             cards={cards}
             nearby={list.unknown(nearby)}
+            onAllow={allowed === false ? () => void access.ask().then(setAllowed) : null}
             onOpen={open}
             onRemove={remove}
             onAdd={() => setPlace({ at: 'add', address: null, link: null })}
             onAddNearby={({ address }) => setPlace({ at: 'add', address, link: null })}
           />
         ) : (
-          <AddRobotScreen list={list} address={place.address} link={place.link} onDone={() => setPlace({ at: 'robots' })} />
+          <AddRobotScreen
+            key={place.link}
+            list={list}
+            address={place.address}
+            link={place.link}
+            scan={scan}
+            onDone={() => setPlace({ at: 'robots' })}
+          />
         )}
       </SafeAreaView>
     </SafeAreaProvider>

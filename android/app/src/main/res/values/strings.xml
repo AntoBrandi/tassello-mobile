@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">Tassello</string>
+    <string name="scan_title">Scan a robot’s code</string>
+    <string name="scan_hint">Point at the code on the robot’s page: account menu, Phones…, Add a phone</string>
+    <string name="scan_not_robot">That is not a robot’s code. It is on the robot’s page: account menu, Phones…, Add a phone</string>
+    <string name="scan_denied">Tassello may not use the camera: allow it in the phone’s settings, or type the robot’s address instead</string>
+    <string name="scan_no_camera">The camera does not start: type the robot’s address instead</string>
 </resources>

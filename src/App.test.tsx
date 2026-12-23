@@ -1,7 +1,8 @@
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
 import { App } from './App';
+import { robotLink } from './contract/mobile';
 import { FakeConnection, FakeStorage, identity } from './robots/fakes';
 import { RobotList, type NearbyRobot } from './robots/robot_list';
 
@@ -19,8 +20,12 @@ function setUp() {
     looking.now++;
     return () => void looking.now--;
   };
-  return { connection, list, looking, discovery };
+  const access = { allowed: true, granted: async () => access.allowed, ask: async () => (access.allowed = true) };
+  const scan = jest.fn(async (): Promise<string | null> => null);
+  return { connection, list, looking, discovery, access, scan };
 }
+
+const LINK = robotLink({ contract: 1, id: identity().id, name: 'Warehouse 1', addresses: [A], fingerprint: null, code: 'good' });
 
 const texts = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
 // What a screen reader would press
@@ -33,10 +38,10 @@ const labelled = (tree: ReactTestRenderer, label: string | RegExp): ReactTestIns
   )[0];
 
 test('a robot nearby is added with a password, and listed with how it is', async () => {
-  const { connection, list, looking, discovery } = setUp();
+  const { connection, list, looking, discovery, access, scan } = setUp();
   connection.robots.set(A, { identity: identity(), fingerprint: null, trusted: false });
   let tree!: ReactTestRenderer;
-  await act(async () => void (tree = create(<App list={list} discovery={discovery} />)));
+  await act(async () => void (tree = create(<App list={list} discovery={discovery} access={access} scan={scan} />)));
   expect(texts(tree)).toContain('No robots yet');
   expect(looking.now).toBe(1);
 
@@ -62,10 +67,10 @@ test('a robot nearby is added with a password, and listed with how it is', async
 });
 
 test('a certificate nobody vouches for is confirmed before the password is asked', async () => {
-  const { connection, list, discovery } = setUp();
+  const { connection, list, discovery, access, scan } = setUp();
   connection.robots.set('https://robot:8080', { identity: identity(), fingerprint: 'abcdefghijkl', trusted: false });
   let tree!: ReactTestRenderer;
-  await act(async () => void (tree = create(<App list={list} discovery={discovery} />)));
+  await act(async () => void (tree = create(<App list={list} discovery={discovery} access={access} scan={scan} />)));
   await act(async () => labelled(tree, 'Add').props.onPress());
   await act(async () => labelled(tree, 'Address').props.onChangeText('two words'));
   await act(async () => labelled(tree, 'Continue').props.onPress());
@@ -77,5 +82,52 @@ test('a certificate nobody vouches for is confirmed before the password is asked
   await act(async () => labelled(tree, 'It is this robot’s').props.onPress());
   expect(labelled(tree, 'Password')).toBeDefined();
   expect(texts(tree)).not.toContain('Not encrypted');
+  await act(async () => tree.unmount());
+});
+
+test('nothing is reached before the phone is allowed to', async () => {
+  const { connection, list, looking, discovery, access, scan } = setUp();
+  access.allowed = false;
+  connection.robots.set(A, { identity: identity(), fingerprint: null, trusted: false });
+  await list.add(await list.find(A), { username: 'ada', password: 'good' });
+  await list.refresh();
+  connection.requested.length = 0;
+  let tree!: ReactTestRenderer;
+  await act(async () => void (tree = create(<App list={list} discovery={discovery} access={access} scan={scan} />)));
+  expect(texts(tree)).toContain('permission to reach devices');
+  expect([looking.now, connection.requested.length]).toEqual([0, 0]);
+  await act(async () => labelled(tree, 'Allow').props.onPress());
+  expect(texts(tree)).not.toContain('permission to reach devices');
+  expect([looking.now, connection.requested.length]).toEqual([1, 1]);
+  await act(async () => tree.unmount());
+});
+
+test('a code scanned in the app adds its robot; one opened from outside asks first', async () => {
+  const { connection, list, discovery, access, scan } = setUp();
+  connection.robots.set(A, { identity: identity(), fingerprint: null, trusted: false });
+  let tree!: ReactTestRenderer;
+  await act(async () => void (tree = create(<App list={list} discovery={discovery} access={access} scan={scan} />)));
+  await act(async () => labelled(tree, 'Add').props.onPress());
+  // Nothing scanned: still there
+  await act(async () => labelled(tree, 'Scan its code').props.onPress());
+  expect(labelled(tree, 'Address')).toBeDefined();
+  scan.mockResolvedValue(LINK);
+  await act(async () => labelled(tree, 'Scan its code').props.onPress());
+  expect(connection.signedIn.map(({ credentials }) => credentials)).toEqual([{ code: 'good' }]);
+  expect(labelled(tree, /^Warehouse 1/)).toBeDefined();
+  await act(async () => tree.unmount());
+
+  const other = setUp();
+  other.connection.robots.set(A, { identity: identity(), fingerprint: null, trusted: false });
+  jest.spyOn(Linking, 'getInitialURL').mockResolvedValueOnce(LINK);
+  await act(
+    async () =>
+      void (tree = create(<App list={other.list} discovery={other.discovery} access={other.access} scan={other.scan} />)),
+  );
+  expect(texts(tree)).toContain('At 192.168.1.40:8080');
+  expect(other.connection.signedIn).toEqual([]);
+  await act(async () => labelled(tree, 'Add this robot').props.onPress());
+  expect(other.connection.signedIn).toHaveLength(1);
+  expect(labelled(tree, /^Warehouse 1/)).toBeDefined();
   await act(async () => tree.unmount());
 });

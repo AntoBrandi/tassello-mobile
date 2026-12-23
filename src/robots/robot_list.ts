@@ -191,9 +191,10 @@ export class RobotList {
     }
   }
 
-  // Those announced that the phone does not have
+  // Those announced that the phone does not have, each once: one on two networks
+  // is announced on both
   unknown(nearby: readonly NearbyRobot[]): NearbyRobot[] {
-    return nearby.filter(({ id }) => !this.card(id));
+    return nearby.filter(({ id }, i) => !this.card(id) && nearby.findIndex((other) => other.id === id) === i);
   }
 
   // ── Asking ──

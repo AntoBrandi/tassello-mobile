@@ -127,6 +127,9 @@ test('an announced address is one more, never one in the clear for a robot over 
     ]),
   ).toHaveLength(1);
 
+  const twice = [B, 'https://10.0.0.7:8080'].map((address) => ({ id: OTHER_ID, name: 'O', address, contract: 1 }));
+  expect(list.unknown(twice)).toHaveLength(1);
+
   const secure = await listWith('https://10.0.0.1:8080');
   await secure.list.heard([{ id: ID, name: 'W', address: B, contract: 1 }]);
   await secure.list.heard([{ id: ID, name: 'W', address: 'https://10.0.0.2:8080', contract: 1 }]);

@@ -1,5 +1,6 @@
 // Adding a robot: where it is, whether it is the right one, and signing in on
-// it, once. A scanned code does it all.
+// it, once. A code scanned here does it all; one that came from outside the app,
+// where anyone may have made it, is confirmed first.
 
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
@@ -19,17 +20,25 @@ function shortFingerprint(fingerprint: string): string {
   return (fingerprint.slice(0, 32).match(/.{4}/g) ?? []).join(' ');
 }
 
+// Neither the phone nor a code vouches for it
+function unknownCertificate({ fingerprint, trusted, vouched }: Candidate): boolean {
+  return fingerprint !== null && !trusted && !vouched;
+}
+
 export function AddRobotScreen({
   list,
   address: given,
   link,
+  scan,
   onDone,
 }: {
   list: RobotList;
   // Of a robot found nearby
   address: string | null;
-  // Of a scanned code
+  // A code opened from outside the app
   link: string | null;
+  // Shows the camera, and answers what the code it saw says; null: none
+  scan: () => Promise<string | null>;
   onDone: () => void;
 }) {
   const theme = useTheme();
@@ -63,15 +72,21 @@ export function AddRobotScreen({
       setCandidate(await list.find(address));
     });
 
-  const scan = (text: string) =>
+  const findLink = async (text: string): Promise<Candidate> => {
+    const found = await list.findLink(text);
+    if (!found) {
+      throw new Error('That is not a robot’s code: it is on its page, in the account menu, Phones…');
+    }
+    setCandidate(found);
+    return found;
+  };
+
+  const scanCode = () =>
     attempt(async () => {
-      const found = await list.findLink(text);
-      if (!found) {
-        throw new Error('That is not a robot’s code: it is on its page, in the account menu, Phones…');
-      }
-      setCandidate(found);
-      if (found.trusted || found.vouched || found.fingerprint === null) {
-        await list.add(found, found.code ? { code: found.code } : null);
+      const text = await scan();
+      const found = text === null ? null : await findLink(text);
+      if (found?.code && !unknownCertificate(found)) {
+        await list.add(found, { code: found.code });
         onDone();
       }
     });
@@ -82,7 +97,7 @@ export function AddRobotScreen({
     if (!begun.current) {
       begun.current = true;
       if (link) {
-        void scan(link);
+        void attempt(async () => void (await findLink(link)));
       } else if (given) {
         void find(given);
       }
@@ -95,8 +110,7 @@ export function AddRobotScreen({
       onDone();
     });
 
-  const asksCertificate =
-    candidate !== null && candidate.fingerprint !== null && !candidate.trusted && !candidate.vouched && !confirmed;
+  const asksCertificate = candidate !== null && unknownCertificate(candidate) && !confirmed;
   const problem = candidate && contractProblem(candidate.identity.contract);
   return (
     <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
@@ -105,6 +119,12 @@ export function AddRobotScreen({
       </Text>
       {!candidate && (
         <>
+          <Text style={[styles.text, { color: theme.muted }]}>
+            Its code is on its page: account menu, Phones…, Add a phone. It signs you in too.
+          </Text>
+          <Button label="Scan its code" disabled={busy} onPress={() => void scanCode()} />
+          <Text style={[styles.text, { color: theme.muted }]}>Or type where it is:</Text>
+
           <Field
             label="Address"
             placeholder="192.168.1.40"
@@ -113,7 +133,7 @@ export function AddRobotScreen({
             onChangeText={setTyped}
             onSubmitEditing={() => void find(typed)}
           />
-          <Button label="Continue" busy={busy} disabled={!typed.trim()} onPress={() => void find(typed)} />
+          <Button label="Continue" quiet busy={busy} disabled={!typed.trim()} onPress={() => void find(typed)} />
         </>
       )}
       {candidate && problem && (
@@ -135,9 +155,11 @@ export function AddRobotScreen({
       )}
       {candidate && !problem && !asksCertificate && (
         <>
+          <Text style={[styles.text, { color: theme.muted }]}>{`At ${candidate.address}`}</Text>
+
           {!isEncrypted(candidate.address) && (
             <Notice tone="attention">
-              Not encrypted: others on the network could read what you send, the password included.
+              {`Not encrypted: others on the network could read what you send${candidate.code ? '' : ', the password included'}.`}
             </Notice>
           )}
           {candidate.identity.auth && !candidate.code && (
@@ -169,4 +191,5 @@ export function AddRobotScreen({
 const styles = StyleSheet.create({
   page: { padding: 16, gap: 16 },
   title: { fontSize: 24, fontWeight: '700' },
+  text: { fontSize: 15, lineHeight: 21 },
 });
