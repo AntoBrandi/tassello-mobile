@@ -29,6 +29,12 @@ export class OpenedRobot {
   readonly sockets: MobileSocket[] = [];
   // The pages opened in the browser
   readonly pages: string[] = [];
+  // The phone's clipboard, over time
+  readonly copied: string[] = [];
+  // The robot's files kept on the phone, by name
+  readonly saved = new Map<string, Buffer>();
+  // Those chosen on the phone when asked
+  files: { name: string; data: Buffer }[] = [];
   readonly address: string;
   id = '';
   private tree!: ReactTestRenderer;
@@ -48,6 +54,28 @@ export class OpenedRobot {
       contract: 1,
       robot: { name: identity.name, address },
       request: (method, url, body) => connection.request(target, method, url, body ?? undefined),
+      bytes: async (url) => {
+        const { status, bytes } = await connection.bytes(target, url);
+        return { status, body: bytes };
+      },
+      save: (url, name) => ({
+        result: connection.bytes(target, url).then(({ status, bytes }) => {
+          this.saved.set(name, Buffer.from(bytes));
+          return { status, body: '' };
+        }),
+        cancel: () => {},
+      }),
+      saveText: async (text, name) => {
+        this.saved.set(name, Buffer.from(text));
+        return true;
+      },
+      pick: async () => this.files.map(({ name, data }, i) => ({ id: `${i}`, name, size: data.length })),
+      upload: (file, url, progress) => {
+        const { data } = this.files[Number(file.id)];
+        progress(data.length);
+        return { result: connection.request(target, 'POST', url, data), cancel: () => {} };
+      },
+      copy: (text) => this.copied.push(text),
       open: (url, listener) => {
         const socket = connection.open(target, url, listener);
         this.sockets.push(socket);

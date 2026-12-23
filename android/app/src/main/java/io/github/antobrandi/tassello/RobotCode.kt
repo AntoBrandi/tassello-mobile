@@ -34,7 +34,13 @@ class RobotCodeStore(private val client: RobotClient, private val dir: File) {
     if (file.exists()) {
       file.readBytes().takeIf { hashOf(it) == hash }?.let { return it }
     }
-    val data = client.download(target, path)
+    val data =
+        client.transfer(target, path) { response ->
+          if (response.code != 200) {
+            throw IOException("$path: ${response.code}")
+          }
+          response.body?.bytes() ?: ByteArray(0)
+        } ?: throw IOException("The robot signed this phone out")
     if (hashOf(data) != hash) {
       throw IOException("$path is not what the robot said it is")
     }

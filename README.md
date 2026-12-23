@@ -4,8 +4,9 @@ The robots around, how they are, and their [Tassello](https://github.com/AntoBra
 panels, drawn natively. The app connects to each robot directly, and holds none of its widgets:
 each robot serves its own.
 
-**In the making.** What there is: the list of robots, with how each is, and adding one: found on
-the phone's network, by its address, or by the code on its page. Not yet: the panels.
+**In the making.** What there is: the list of robots, with how each is; adding one, found on the
+phone's network, by its address, or by the code on its page; and their panels, with the widgets
+their Tassello draws on phones, its plugins' too.
 
 What a robot does for the app is in Tassello's `docs/mobile.md`.
 

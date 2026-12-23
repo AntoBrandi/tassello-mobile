@@ -10,12 +10,33 @@ export type NativeRobotAnswer = Readonly<{ status: number; body: string }>;
 // why; code: a WebSocket's, 4401 when the robot signed the phone out)
 export type NativeSocketEvent = Readonly<{ id: number; kind: string; data: string; code: number }>;
 
+// file: takeFile's
+export type NativeRobotFile = Readonly<{ status: number; file: number }>;
+// size: -1 if not known
+export type NativePickedFile = Readonly<{ id: string; name: string; size: number }>;
+// bytes: so far
+export type NativeTransferEvent = Readonly<{ id: number; bytes: number }>;
+
 export interface Spec extends TurboModule {
   // What the robot gives phones to run, in order: each is what the robot said it
   // is
   modules(): Promise<ReadonlyArray<NativeModuleCode>>;
   // path: on the robot, nowhere else
   request(method: string, path: string, body: string | null): Promise<NativeRobotAnswer>;
+  // What it answers a GET, as it is
+  bytes(path: string): Promise<NativeRobotFile>;
+  // Once
+  takeFile(file: number): ArrayBuffer | null;
+  // A file of the robot's to where the user says; null: nowhere. id: of the
+  // transfer, never used before.
+  save(id: number, path: string, name: string): Promise<NativeRobotAnswer | null>;
+  // false: nowhere
+  saveText(text: string, name: string): Promise<boolean>;
+  // Files the user chooses
+  pick(): Promise<ReadonlyArray<NativePickedFile>>;
+  // One of them (file), as a POST
+  upload(id: number, file: string, path: string): Promise<NativeRobotAnswer>;
+  cancel(id: number): void;
   // Opens a WebSocket of the robot's, as the id: never used before
   connect(id: number, path: string): void;
   // false: not connected
@@ -23,6 +44,7 @@ export interface Spec extends TurboModule {
   // The next binary message, null if none waits
   takeFrame(id: number): ArrayBuffer | null;
   disconnect(id: number): void;
+  copy(text: string): void;
   // In the phone's browser: a web page only
   openUrl(url: string): void;
   // Back to the list of robots
@@ -30,6 +52,7 @@ export interface Spec extends TurboModule {
   // For the log: how long the panels took
   drawn(): void;
   readonly onSocket: CodegenTypes.EventEmitter<NativeSocketEvent>;
+  readonly onTransfer: CodegenTypes.EventEmitter<NativeTransferEvent>;
 }
 
 export default TurboModuleRegistry.getEnforcing<Spec>('Robot');

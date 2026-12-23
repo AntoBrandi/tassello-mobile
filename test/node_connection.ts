@@ -20,6 +20,7 @@ import {
 import { readIdentity } from '../src/robots/robot';
 
 interface Seen extends Answer {
+  bytes: Buffer;
   fingerprint: string | null;
   trusted: boolean;
 }
@@ -56,14 +57,28 @@ export class NodeConnection implements RobotConnection {
     return { status: 201, body: JSON.stringify(rest) };
   }
 
-  async request(target: Target, method: string, path: string, body?: string): Promise<Answer> {
+  async request(target: Target, method: string, path: string, body?: string | Buffer): Promise<Answer> {
+    const { status, bytes } = await this.exchange(target, method, path, body);
+    return { status, body: bytes.toString() };
+  }
+
+  async bytes(target: Target, path: string): Promise<{ status: number; bytes: ArrayBuffer }> {
+    const { status, bytes } = await this.exchange(target, 'GET', path);
+    return { status, bytes: new Uint8Array(bytes).buffer };
+  }
+
+  private async exchange(
+    target: Target,
+    method: string,
+    path: string,
+    body?: string | Buffer,
+  ): Promise<{ status: number; bytes: Buffer }> {
     const seen = await this.check(target);
     const known = this.keys.get(target.id);
     if (known && !(await this.proves(target, known, seen))) {
-      return { status: 401, body: '' };
+      return { status: 401, bytes: Buffer.alloc(0) };
     }
-    const answer = await this.send(target.address, target.fingerprint, method, path, body, known?.key);
-    return { status: answer.status, body: answer.body };
+    return this.send(target.address, target.fingerprint, method, path, body, known?.key);
   }
 
   // Over HTTP only
@@ -136,11 +151,12 @@ export class NodeConnection implements RobotConnection {
     fingerprint: string | null | undefined,
     method: string,
     path: string,
-    body?: string,
+    body?: string | Buffer,
     key?: string,
   ): Promise<Seen> {
     const secure = address.startsWith('https://');
-    const headers: Record<string, string> = { 'X-Dashboard-Client': 'phone', 'Content-Type': 'application/json' };
+    const type = typeof body === 'object' ? 'application/octet-stream' : 'application/json';
+    const headers: Record<string, string> = { 'X-Dashboard-Client': 'phone', 'Content-Type': type };
     if (key) {
       headers.Authorization = `Bearer ${key}`;
     }
@@ -178,7 +194,10 @@ export class NodeConnection implements RobotConnection {
         const chunks: Buffer[] = [];
         response.on('data', (chunk: Buffer) => chunks.push(chunk));
         response.on('error', fail);
-        response.on('end', () => resolve({ status: response.statusCode ?? 0, body: Buffer.concat(chunks).toString(), ...seen }));
+        response.on('end', () => {
+          const bytes = Buffer.concat(chunks);
+          resolve({ status: response.statusCode ?? 0, body: bytes.toString(), bytes, ...seen });
+        });
       });
     });
   }

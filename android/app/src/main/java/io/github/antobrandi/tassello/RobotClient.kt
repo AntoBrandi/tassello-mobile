@@ -19,10 +19,12 @@ import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -130,23 +132,22 @@ class RobotClient(
   }
 
   // With the robot's key if there is one, once it proved it gave it
-  fun request(target: Target, method: String, path: String, body: String?): Answer {
+  // patient: for what takes the robot a while, e.g. to copy a folder
+  fun request(target: Target, method: String, path: String, body: String?, patient: Boolean = false): Answer {
     val client = clientOf(target)
-    return when (val access = accessOf(client, target)) {
-      is Access.Ended -> Answer(401, "")
-      is Access.Open -> send(client, target.address, method, path, body, access.key).let { Answer(it.status, it.body) }
-    }
+    val access = accessOf(client, target) as? Access.Open ?: return Answer(401, "")
+    val waiting = if (patient) client.newBuilder().readTimeout(PATIENCE_S, TimeUnit.SECONDS).build() else client
+    return send(waiting, target.address, method, path, body, access.key).let { Answer(it.status, it.body) }
   }
 
-  // A file of the robot's, as request
-  fun download(target: Target, path: String): ByteArray {
+  // As request, for what may be long or slow: read takes the answer as it comes.
+  // body: null for a GET. started: the call, to cancel it. null: the key ended.
+  fun <T> transfer(target: Target, path: String, body: RequestBody? = null, started: (Call) -> Unit = {}, read: (Response) -> T): T? {
     val client = clientOf(target)
-    val access = accessOf(client, target) as? Access.Open ?: throw ReachException(Problem.UNREACHABLE, "Signed out")
-    return exchange(client, target.address, "GET", path, null, access.key) { response, _ ->
-      if (response.code != 200) {
-        throw IOException("$path: ${response.code}")
-      }
-      response.body?.bytes() ?: ByteArray(0)
+    val access = accessOf(client, target) as? Access.Open ?: return null
+    val patient = client.newBuilder().readTimeout(PATIENCE_S, TimeUnit.SECONDS).writeTimeout(PATIENCE_S, TimeUnit.SECONDS).build()
+    return exchange(patient, target.address, if (body == null) "GET" else "POST", path, body, access.key, started) { response, _ ->
+      read(response)
     }
   }
 
@@ -242,7 +243,7 @@ class RobotClient(
       body: String? = null,
       key: String? = null,
   ): Seen =
-      exchange(client, address, method, path, body, key) { response, leaf ->
+      exchange(client, address, method, path, body?.toRequestBody(JSON), key) { response, leaf ->
         Seen(response.code, response.body?.string().orEmpty(), leaf.certificate?.let(::fingerprintOf))
       }
 
@@ -262,15 +263,16 @@ class RobotClient(
       address: String,
       method: String,
       path: String,
-      body: String?,
+      body: RequestBody?,
       key: String?,
+      started: (Call) -> Unit = {},
       read: (Response, Leaf) -> T,
   ): T {
     try {
-      val content = body?.toRequestBody(JSON) ?: if (method in WITH_BODY) "".toRequestBody() else null
+      val content = body ?: if (method in WITH_BODY) "".toRequestBody() else null
       val leaf = Leaf()
       val request = requestTo(address, path, key).method(method, content).tag(Leaf::class.java, leaf).build()
-      return client.newCall(request).execute().use { read(it, leaf) }
+      return client.newCall(request).also(started).execute().use { read(it, leaf) }
     } catch (e: IOException) {
       val refused = e is SSLPeerUnverifiedException || generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
       throw if (refused) ReachException(Problem.CERTIFICATE, "Not a certificate that was confirmed", e)
@@ -292,6 +294,7 @@ class RobotClient(
     const val DEVICES = "/api/auth/devices"
     val JSON = "application/json".toMediaType()
     val WITH_BODY = setOf("POST", "PUT", "PATCH")
+    const val PATIENCE_S = 120L
   }
 }
 

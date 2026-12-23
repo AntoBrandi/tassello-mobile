@@ -3,6 +3,8 @@ package io.github.antobrandi.tassello
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
@@ -15,9 +17,12 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
+import java.nio.ByteBuffer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import okhttp3.Call
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -37,6 +42,11 @@ class RobotModule(
   // Those open or opening, by the id JavaScript gave them: what others say is
   // not heard
   private val connections = ConcurrentHashMap<Int, Connection>()
+  private val files = PhoneFiles(context)
+  // What JavaScript was told of and did not take yet
+  private val answered = ConcurrentHashMap<Int, ByteArray>()
+  private val ids = AtomicInteger()
+  private val transfers = ConcurrentHashMap<Int, Call>()
 
   override fun modules(promise: Promise) =
       work(promise) {
@@ -54,13 +64,113 @@ class RobotModule(
       }
 
   override fun request(method: String, path: String, body: String?, promise: Promise) =
+      work(promise) { toMap(client.request(target, method, path, body, patient = true)) }
+
+  override fun bytes(path: String, promise: Promise) =
       work(promise) {
-        val answer = client.request(target, method, path, body)
+        val answer =
+            client.transfer(target, path) { response ->
+              val source = response.body?.source()
+              if (source?.request(MOST_BYTES + 1) == true) {
+                throw PhoneFileException("Too large for the app: over ${MOST_BYTES shr 20} MB")
+              }
+              response.code to (source?.readByteArray() ?: ByteArray(0))
+            } ?: (401 to ByteArray(0))
+        val file = ids.incrementAndGet()
+        answered[file] = answer.second
         Arguments.createMap().apply {
-          putInt("status", answer.status)
-          putString("body", answer.body)
+          putInt("status", answer.first)
+          putInt("file", file)
         }
       }
+
+  override fun takeFile(file: Double): ArrayBuffer? =
+      answered.remove(file.toInt())?.let { ArrayBuffer.arrayBufferWithCopiedBytes(ByteBuffer.wrap(it)) }
+
+  override fun save(id: Double, path: String, name: String, promise: Promise) =
+      work(promise) {
+        files.place(name)?.let { place ->
+          var whole = false
+          try {
+            transferring(id) { started, progress ->
+              client.transfer(target, path, started = started) { response ->
+                if (response.isSuccessful) {
+                  response.body?.byteStream()?.let { files.write(place, it, progress) }
+                  whole = true
+                  Answer(response.code, "")
+                } else {
+                  Answer(response.code, response.body?.string().orEmpty())
+                }
+              }
+            }
+          } finally {
+            if (!whole) {
+              files.remove(place)
+            }
+          }
+        }
+      }
+
+  override fun saveText(text: String, name: String, promise: Promise) =
+      work(promise) {
+        val place = files.place(name)
+        place?.let { files.write(it, text.byteInputStream()) {} }
+        place != null
+      }
+
+  override fun pick(promise: Promise) =
+      work(promise) {
+        val list = Arguments.createArray()
+        for (file in files.pick()) {
+          list.pushMap(
+              Arguments.createMap().apply {
+                putString("id", file.id)
+                putString("name", file.name)
+                putDouble("size", file.size.toDouble())
+              }
+          )
+        }
+        list
+      }
+
+  override fun upload(id: Double, file: String, path: String, promise: Promise) =
+      work(promise) {
+        transferring(id) { started, progress ->
+          client.transfer(target, path, files.body(file, progress), started) { Answer(it.code, it.body?.string().orEmpty()) }
+        }
+      }
+
+  override fun cancel(id: Double) {
+    transfers.remove(id.toInt())?.cancel()
+  }
+
+  private fun transferring(id: Double, transfer: (started: (Call) -> Unit, progress: (Long) -> Unit) -> Answer?): Any {
+    val number = id.toInt()
+    val progress = { bytes: Long ->
+      emitOnTransfer(
+          Arguments.createMap().apply {
+            putInt("id", number)
+            putDouble("bytes", bytes.toDouble())
+          }
+      )
+    }
+    try {
+      return toMap(transfer({ transfers[number] = it }, progress) ?: Answer(401, ""))
+    } finally {
+      transfers.remove(number)
+    }
+  }
+
+  private fun toMap(answer: Answer) =
+      Arguments.createMap().apply {
+        putInt("status", answer.status)
+        putString("body", answer.body)
+      }
+
+  override fun copy(text: String) {
+    val clipboard = reactApplicationContext.getSystemService(ClipboardManager::class.java)
+    clipboard.setPrimaryClip(ClipData.newPlainText("", text))
+  }
 
   override fun connect(id: Double, path: String) {
     val connection = Connection(id.toInt())
@@ -116,6 +226,8 @@ class RobotModule(
 
   override fun invalidate() {
     connections.keys.forEach { connections.remove(it)?.close() }
+    transfers.values.forEach(Call::cancel)
+    files.close()
     workers.shutdownNow()
     super.invalidate()
   }
@@ -195,6 +307,7 @@ class RobotModule(
     // As WebSocket codes: the server's own for a key that ended, and none
     const val SIGNED_OUT = 4401
     const val GONE = 1006
+    const val MOST_BYTES = 64L shl 20
     val WEB = setOf("http", "https")
   }
 }

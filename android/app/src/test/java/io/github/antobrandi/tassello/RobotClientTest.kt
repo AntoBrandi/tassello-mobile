@@ -2,6 +2,7 @@ package io.github.antobrandi.tassello
 
 import java.io.IOException
 import java.net.InetAddress
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -253,6 +254,24 @@ class RobotClientTest {
       assertEquals(path, Problem.UNREACHABLE, problemOf { client().request(target, "GET", path, null) })
     }
     assertTrue(other.requests.isEmpty())
+  }
+
+  @Test
+  fun `what is transferred is as the robot has it, and can be stopped`() {
+    val robot = robot()
+    val target = Target(ID, robot.address, null)
+    val client = client()
+    assertNull("Signed out", client.also { robot.key = null; keys.write(ID, DeviceKey("d1", KEY)) }.transfer(target, "/api/files") { it.code })
+    robot.key = KEY
+    robot.files["/api/files?path=a"] = "\u0000bytes"
+    assertEquals("\u0000bytes", client.transfer(target, "/api/files?path=a") { it.body!!.string() })
+    assertEquals(200, client.transfer(target, "/api/upload", "of the phone".toRequestBody()) { it.code })
+    robot.requests.last().let {
+      assertEquals("POST", it.method)
+      assertEquals("of the phone", it.body.readUtf8())
+      assertEquals("Bearer $KEY", it.getHeader("Authorization"))
+    }
+    assertThrows(ReachException::class.java) { client.transfer(target, "/api/files", started = { it.cancel() }) { it.code } }
   }
 
   @Test

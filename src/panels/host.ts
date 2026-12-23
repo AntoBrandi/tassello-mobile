@@ -1,7 +1,7 @@
 // The robot, as its code sees it: MobileHost (src/contract/mobile.ts), over
 // what the engine has of it (RobotModule.kt)
 
-import { MOBILE_CONTRACT, type MobileHost, type MobileSocketListener } from '../contract/mobile';
+import { MOBILE_CONTRACT, type MobileHost, type MobileSocketListener, type MobileTransfer } from '../contract/mobile';
 import Robot from '../native/NativeRobot';
 
 export function robotHost(robot: MobileHost['robot']): MobileHost {
@@ -31,10 +31,26 @@ export function robotHost(robot: MobileHost['robot']): MobileHost {
         break;
     }
   });
+  const progresses = new Map<number, (bytes: number) => void>();
+  Robot.onTransfer(({ id, bytes }) => progresses.get(id)?.(bytes));
+  const transfer = <T>(progress: (bytes: number) => void, start: (id: number) => Promise<T>): MobileTransfer<T> => {
+    const id = ++last;
+    progresses.set(id, progress);
+    return { result: start(id).finally(() => progresses.delete(id)), cancel: () => Robot.cancel(id) };
+  };
   return {
     contract: MOBILE_CONTRACT,
     robot,
     request: (method, path, body) => Robot.request(method, path, body),
+    async bytes(path) {
+      const { status, file } = await Robot.bytes(path);
+      return { status, body: Robot.takeFile(file) ?? new ArrayBuffer(0) };
+    },
+    save: (path, name, progress) => transfer(progress, (id) => Robot.save(id, path, name)),
+    saveText: (text, name) => Robot.saveText(text, name),
+    pick: async () => [...(await Robot.pick())],
+    upload: (file, path, progress) => transfer(progress, (id) => Robot.upload(id, file.id, path)),
+    copy: (text) => Robot.copy(text),
     open(path, listener) {
       const id = ++last;
       listeners.set(id, listener);

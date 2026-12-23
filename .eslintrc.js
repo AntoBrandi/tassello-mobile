@@ -1,7 +1,7 @@
 module.exports = {
   root: true,
   extends: '@react-native',
-  ignorePatterns: ['build/', 'android/', 'src/contract/'],
+  ignorePatterns: ['dist/', 'build/', 'android/', 'src/contract/'],
   // void: a promise deliberately not waited for
   rules: { 'no-void': 'off' },
   overrides: [{ files: ['*.mjs'], parserOptions: { sourceType: 'module', ecmaVersion: 2022 } }],
