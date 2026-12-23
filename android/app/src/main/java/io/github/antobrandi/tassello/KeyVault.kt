@@ -7,6 +7,7 @@ import android.util.Base64
 import android.util.Log
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -19,8 +20,12 @@ import org.json.JSONObject
 // is none: the robot is signed in on again.
 class KeyVault(context: Context) : Keys {
   private val kept = context.getSharedPreferences("keys", Context.MODE_PRIVATE)
+  // Those read since the app started: the Keystore may take half a second
+  private val known = ConcurrentHashMap<String, DeviceKey>()
 
-  override fun read(robot: String): DeviceKey? {
+  override fun read(robot: String): DeviceKey? = known[robot] ?: decrypted(robot)?.also { known[robot] = it }
+
+  private fun decrypted(robot: String): DeviceKey? {
     val text = kept.getString(robot, null) ?: return null
     return try {
       val data = Base64.decode(text, Base64.NO_WRAP)
@@ -41,9 +46,11 @@ class KeyVault(context: Context) : Keys {
     val text = JSONObject().put("device", key.device).put("key", key.key).toString()
     val data = cipher.iv + cipher.doFinal(text.toByteArray())
     kept.edit().putString(robot, Base64.encodeToString(data, Base64.NO_WRAP)).commit()
+    known[robot] = key
   }
 
   override fun remove(robot: String) {
+    known.remove(robot)
     kept.edit().remove(robot).commit()
   }
 

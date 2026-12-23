@@ -1,5 +1,6 @@
 package io.github.antobrandi.tassello
 
+import java.io.IOException
 import java.net.InetAddress
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -12,8 +13,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 private const val ID = "AAAAAAAAAAAAAAAAAAAAAA"
 private const val KEY = "tsd_key"
@@ -44,6 +48,8 @@ class RobotClientTest {
     var fingerprint = certificate?.let { fingerprintOf(it.certificate) }
     val server = MockWebServer()
     val requests = mutableListOf<RecordedRequest>()
+    // What else it answers whoever is signed in, by path
+    val files = mutableMapOf<String, String>()
 
     val address: String
       get() = (if (certificate == null) "" else "https://") + "localhost:${server.port}"
@@ -69,12 +75,14 @@ class RobotClientTest {
         "/api/auth/devices/d1/proof" ->
             key?.let { answer(200, JSONObject().put("proof", proof(it, id, JSONObject(body).getString("nonce"), fingerprint)).toString()) }
                 ?: answer(404, "")
-        else -> if (request.getHeader("Authorization") == "Bearer $KEY") answer(200, "for you") else answer(401, "")
+        else -> if (request.getHeader("Authorization") == "Bearer $KEY") answer(200, files[request.path] ?: "for you") else answer(401, "")
       }
     }
 
     fun paths() = requests.map { it.path }
   }
+
+  @get:Rule val folder = TemporaryFolder()
 
   private val robots = mutableListOf<Robot>()
 
@@ -116,8 +124,8 @@ class RobotClientTest {
 
     robot.requests.clear()
     assertEquals(Answer(200, "for you"), client.request(target, "POST", "/api/panels", "{}"))
-    assertEquals(listOf("/api/identity", "/api/auth/devices/d1/proof", "/api/panels"), robot.paths())
-    assertEquals(listOf(null, null, "Bearer $KEY"), robot.requests.map { it.getHeader("Authorization") })
+    assertEquals(listOf("/api/auth/devices/d1/proof", "/api/panels"), robot.paths())
+    assertEquals(listOf(null, "Bearer $KEY"), robot.requests.map { it.getHeader("Authorization") })
     assertEquals("phone", robot.requests.last().getHeader("X-Dashboard-Client"))
   }
 
@@ -144,9 +152,12 @@ class RobotClientTest {
     // The answers of a robot over HTTPS, passed on in the clear
     val relay = robot().apply { fingerprint = "of the robot" }
     assertEquals(Problem.IMPOSTOR, problemOf { client().request(Target(ID, relay.address, null), "GET", "/api/status", null) })
-    val other = robot().apply { id = "BBBBBBBBBBBBBBBBBBBBBB" }
-    assertEquals(Problem.UNREACHABLE, problemOf { client().request(Target(ID, other.address, null), "GET", "/api/status", null) })
-    assertTrue((impostor.requests + relay.requests + other.requests).none { it.getHeader("Authorization") != null })
+    // Which knows this phone too, or not
+    val others = listOf(KEY, null).map { robot().apply { id = "BBBBBBBBBBBBBBBBBBBBBB"; key = it } }
+    for (other in others) {
+      assertEquals(Problem.UNREACHABLE, problemOf { client().request(Target(ID, other.address, null), "GET", "/api/status", null) })
+    }
+    assertTrue((impostor.requests + relay.requests + others.flatMap { it.requests }).none { it.getHeader("Authorization") != null })
   }
 
   @Test
@@ -229,5 +240,46 @@ class RobotClientTest {
   private companion object {
     const val PROOF_PLAIN = "H2w8_rWCYpqCEEZKzwk0u81AEO1L1ynD9oHgwjtw3z0"
     const val PROOF_SECURE = "FKaqkf0NBdFLr_3w0us8ZUzBadf7EtMzgdJnAPJKnEY"
+  }
+
+  @Test
+  fun `a widget's request goes to its robot, whatever path it asks for`() {
+    val robot = robot()
+    val other = robot()
+    keys.kept[ID] = DeviceKey("d1", KEY)
+    val target = Target(ID, robot.address, null)
+    assertEquals(200, client().request(target, "GET", "/api/maps?of=today", null).status)
+    for (path in listOf("//${other.address}/x", "/\\${other.address}/x", "http://${other.address}/x", "@${other.address}/x", "", "x")) {
+      assertEquals(path, Problem.UNREACHABLE, problemOf { client().request(target, "GET", path, null) })
+    }
+    assertTrue(other.requests.isEmpty())
+  }
+
+  @Test
+  fun `a robot's code is fetched once, and is what the robot said or is not run`() {
+    val robot = robot()
+    keys.kept[ID] = DeviceKey("d1", KEY)
+    val target = Target(ID, robot.address, null)
+    val hash = "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae" // of foo
+    fun serve(code: String, named: String = hash) {
+      robot.files["/api/mobile"] =
+          """{"contract":1,"modules":[{"plugin":null,"version":"2.0.0","url":"/api/mobile/$named.js","hash":"$named","size":3}]}"""
+      robot.files["/api/mobile/$named.js"] = code
+    }
+    val store = RobotCodeStore(client(), folder.root)
+    serve("bar")
+    assertThrows(IOException::class.java) { store.load(target) }
+    assertEquals(0, folder.root.list()?.size)
+    serve("foo")
+    repeat(2) { assertEquals(listOf(RobotCode(null, "2.0.0", "foo")), store.load(target)) }
+    assertEquals(2, robot.paths().count { it == "/api/mobile/$hash.js" })
+    // Changed on the phone
+    folder.root.resolve("$hash.js").writeText("bar")
+    assertEquals("foo", store.load(target).single().code)
+    // A name that leaves the folder
+    serve("foo", "../$hash")
+    assertThrows(IOException::class.java) { store.load(target) }
+    robot.key = null
+    assertEquals("The robot signed this phone out", assertThrows(IOException::class.java) { store.load(target) }.message)
   }
 }

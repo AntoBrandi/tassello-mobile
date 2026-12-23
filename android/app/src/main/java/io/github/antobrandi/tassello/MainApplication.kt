@@ -19,6 +19,10 @@ class MainApplication : Application(), ReactApplication {
     )
   }
 
+  // One for the app's engine and those of the robots' panels: it keeps the
+  // connections, and the keys it read
+  val client by lazy { RobotClient(KeyVault(this), RobotSockets(this)) }
+
   override fun onCreate() {
     super.onCreate()
     loadReactNative(this)

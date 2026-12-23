@@ -19,10 +19,14 @@ import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import okhttp3.internal.tls.OkHostnameVerifier
 import org.json.JSONException
 import org.json.JSONObject
@@ -128,13 +132,47 @@ class RobotClient(
   // With the robot's key if there is one, once it proved it gave it
   fun request(target: Target, method: String, path: String, body: String?): Answer {
     val client = clientOf(target)
-    val seen = check(client, target)
-    val key = keys.read(target.id)
-    if (key != null && !proves(client, target, key, seen.fingerprint)) {
-      return Answer(401, "")
+    return when (val access = accessOf(client, target)) {
+      is Access.Ended -> Answer(401, "")
+      is Access.Open -> send(client, target.address, method, path, body, access.key).let { Answer(it.status, it.body) }
     }
-    val answer = send(client, target.address, method, path, body, key?.key)
-    return Answer(answer.status, answer.body)
+  }
+
+  // A file of the robot's, as request
+  fun download(target: Target, path: String): ByteArray {
+    val client = clientOf(target)
+    val access = accessOf(client, target) as? Access.Open ?: throw ReachException(Problem.UNREACHABLE, "Signed out")
+    return exchange(client, target.address, "GET", path, null, access.key) { response, _ ->
+      if (response.code != 200) {
+        throw IOException("$path: ${response.code}")
+      }
+      response.body?.bytes() ?: ByteArray(0)
+    }
+  }
+
+  // The robot's WebSocket, as request; null: the key ended
+  fun socket(target: Target, listener: WebSocketListener): WebSocket? {
+    val client = clientOf(target)
+    val access = accessOf(client, target) as? Access.Open ?: return null
+    // What a silent connection says after a while: the robot is gone
+    return client.newBuilder().pingInterval(5, TimeUnit.SECONDS).build().newWebSocket(requestTo(target.address, "/ws", access.key).build(), listener)
+  }
+
+  private sealed interface Access {
+    data object Ended : Access
+
+    // key: null for a robot the phone has none of
+    data class Open(val key: String?) : Access
+  }
+
+  private fun accessOf(client: OkHttpClient, target: Target): Access {
+    val key = keys.read(target.id)
+    if (key != null && proves(client, target, key)) {
+      return Access.Open(key.key)
+    }
+    // A key that robot does not know: it ended, unless another is there now
+    check(client, target)
+    return if (key == null) Access.Open(null) else Access.Ended
   }
 
   // target: where the robot can be told, null if nowhere
@@ -152,16 +190,14 @@ class RobotClient(
 
   // It is the robot that answers there, by what it says: another may have its
   // address now
-  private fun check(client: OkHttpClient, target: Target): Seen {
-    val seen = send(client, target.address, "GET", IDENTITY)
-    if (json(seen.body).optString("id") != target.id) {
+  private fun check(client: OkHttpClient, target: Target) {
+    if (json(send(client, target.address, "GET", IDENTITY).body).optString("id") != target.id) {
       throw ReachException(Problem.UNREACHABLE, "Another robot has that address")
     }
-    return seen
   }
 
   // false: the key ended there
-  private fun proves(client: OkHttpClient, target: Target, key: DeviceKey, fingerprint: String?): Boolean {
+  private fun proves(client: OkHttpClient, target: Target, key: DeviceKey): Boolean {
     val nonce = base64(ByteArray(16).also { SecureRandom().nextBytes(it) })
     val body = JSONObject().put("nonce", nonce).toString()
     val answer = send(client, target.address, "POST", "$DEVICES/${key.device}/proof", body)
@@ -171,8 +207,9 @@ class RobotClient(
     val given = if (answer.status == 200) json(answer.body).optString("proof") else ""
     // Of no certificate: behind a proxy the robot does not know the proxy's,
     // which was checked already
-    val expected = listOf(fingerprint, null).map { proof(key.key, target.id, nonce, it) }
+    val expected = listOf(answer.fingerprint, null).map { proof(key.key, target.id, nonce, it) }
     if (expected.none { MessageDigest.isEqual(it.toByteArray(), given.toByteArray()) }) {
+      check(client, target)
       throw ReachException(Problem.IMPOSTOR, "It cannot prove it is the robot")
     }
     return true
@@ -204,25 +241,42 @@ class RobotClient(
       path: String,
       body: String? = null,
       key: String? = null,
-  ): Seen {
-    val url = (if (address.startsWith("https://")) address else "http://$address") + path
+  ): Seen =
+      exchange(client, address, method, path, body, key) { response, leaf ->
+        Seen(response.code, response.body?.string().orEmpty(), leaf.certificate?.let(::fingerprintOf))
+      }
+
+  // path may be of a robot's own code: whatever it says, it is one at the
+  // address, where the key may go
+  private fun requestTo(address: String, path: String, key: String?): Request.Builder {
+    val base = (if (address.startsWith("https://")) address else "http://$address").toHttpUrl()
+    val url = if (path.startsWith("/")) base.newBuilder(path) else null
+    require(url != null && url.build().let { it.scheme == base.scheme && it.host == base.host && it.port == base.port }) { path }
+    // Tassello asks for the header of whoever changes something
+    val request = Request.Builder().url(url.build()).header("X-Dashboard-Client", "phone")
+    return if (key == null) request else request.header("Authorization", "Bearer $key")
+  }
+
+  private fun <T> exchange(
+      client: OkHttpClient,
+      address: String,
+      method: String,
+      path: String,
+      body: String?,
+      key: String?,
+      read: (Response, Leaf) -> T,
+  ): T {
     try {
       val content = body?.toRequestBody(JSON) ?: if (method in WITH_BODY) "".toRequestBody() else null
-      // Tassello asks for the header of whoever changes something
       val leaf = Leaf()
-      val request = Request.Builder().url(url).method(method, content).tag(Leaf::class.java, leaf).header("X-Dashboard-Client", "phone")
-      if (key != null) {
-        request.header("Authorization", "Bearer $key")
-      }
-      client.newCall(request.build()).execute().use { response ->
-        return Seen(response.code, response.body?.string().orEmpty(), leaf.certificate?.let(::fingerprintOf))
-      }
+      val request = requestTo(address, path, key).method(method, content).tag(Leaf::class.java, leaf).build()
+      return client.newCall(request).execute().use { read(it, leaf) }
     } catch (e: IOException) {
       val refused = e is SSLPeerUnverifiedException || generateSequence<Throwable>(e) { it.cause }.any { it is CertificateException }
       throw if (refused) ReachException(Problem.CERTIFICATE, "Not a certificate that was confirmed", e)
       else ReachException(Problem.UNREACHABLE, "Nothing answers at $address: is the phone on the robot’s network, and the robot on?", e)
     } catch (e: IllegalArgumentException) {
-      throw ReachException(Problem.UNREACHABLE, "Not an address: $address", e)
+      throw ReachException(Problem.UNREACHABLE, "Not an address, or not a path of it: $address $path", e)
     }
   }
 

@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 
 // The app's native module: src/native/NativeTassello.ts says what each does
 class TasselloModule(context: ReactApplicationContext) : NativeTasselloSpec(context) {
-  private val client = RobotClient(KeyVault(context), RobotSockets(context))
+  private val client = (context.applicationContext as MainApplication).client
   private val robots = context.getSharedPreferences("robots", Context.MODE_PRIVATE)
   private val workers = Executors.newCachedThreadPool()
   private val discovery = Discovery(context) { found ->
@@ -99,6 +99,11 @@ class TasselloModule(context: ReactApplicationContext) : NativeTasselloSpec(cont
         robots.edit().putString("list", text).commit()
         null
       }
+
+  override fun openPanels(id: String, name: String, address: String, fingerprint: String?) {
+    val activity = reactApplicationContext.currentActivity ?: return
+    activity.startActivity(PanelsActivity.of(activity, Target(id, address, fingerprint), name))
+  }
 
   override fun scan(promise: Promise) {
     val activity = reactApplicationContext.currentActivity

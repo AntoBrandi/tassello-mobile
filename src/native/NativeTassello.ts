@@ -25,6 +25,8 @@ export interface Spec extends TurboModule {
   forget(id: string, address: string | null, fingerprint: string | null): Promise<void>;
   readRobots(): Promise<string | null>;
   writeRobots(text: string): Promise<void>;
+  // Shows the robot's panels, over the app: PanelsActivity.kt
+  openPanels(id: string, name: string, address: string, fingerprint: string | null): void;
   // Shows the camera until it sees a robot's code; null: closed before
   scan(): Promise<string | null>;
   // The robots announced on the phone's networks, until stopped

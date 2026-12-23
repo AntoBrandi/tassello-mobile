@@ -1,7 +1,7 @@
 // The native module (NativeTassello.ts) as the app uses it.
 
 import type { Discovery, Storage } from '../robots/robot_list';
-import { readIdentity } from '../robots/robot';
+import { readIdentity, type SavedRobot } from '../robots/robot';
 import { ReachError, type ReachProblem, type RobotConnection } from './connection';
 import Native from './NativeTassello';
 
@@ -45,6 +45,9 @@ export const discovery: Discovery = (listener) => {
     subscription.remove();
   };
 };
+
+export const openPanels = ({ id, name, addresses, fingerprint }: SavedRobot): void =>
+  Native.openPanels(id, name, addresses[0], fingerprint);
 
 export const scan = (): Promise<string | null> => Native.scan();
 

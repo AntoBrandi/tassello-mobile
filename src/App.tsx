@@ -6,7 +6,7 @@ import { Alert, AppState, BackHandler, Linking, StatusBar, StyleSheet, useColorS
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import type { NetworkAccess } from './native/access';
-import type { RobotCard } from './robots/robot';
+import type { RobotCard, SavedRobot } from './robots/robot';
 import type { Discovery, NearbyRobot, RobotList } from './robots/robot_list';
 import { AddRobotScreen } from './screens/AddRobotScreen';
 import { RobotsScreen } from './screens/RobotsScreen';
@@ -19,11 +19,13 @@ export function App({
   discovery,
   access,
   scan,
+  openPanels,
 }: {
   list: RobotList;
   discovery: Discovery;
   access: NetworkAccess;
   scan: () => Promise<string | null>;
+  openPanels: (robot: SavedRobot) => void;
 }) {
   const theme = useTheme();
   const scheme = useColorScheme();
@@ -85,7 +87,9 @@ export function App({
   }, [listed]);
 
   const open = ({ robot, state }: RobotCard) => {
-    if (state === 'signed-out' || state === 'certificate') {
+    if (state === 'online') {
+      openPanels(robot);
+    } else if (state === 'signed-out' || state === 'certificate') {
       setPlace({ at: 'add', address: robot.addresses[0], link: null });
     }
   };
