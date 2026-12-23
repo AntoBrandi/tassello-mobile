@@ -70,12 +70,14 @@ export class OpenedRobot {
         return true;
       },
       pick: async () => this.files.map(({ name, data }, i) => ({ id: `${i}`, name, size: data.length })),
+      readText: async (file) => this.files[Number(file.id)].data.toString(),
       upload: (file, url, progress) => {
         const { data } = this.files[Number(file.id)];
         progress(data.length);
         return { result: connection.request(target, 'POST', url, data), cancel: () => {} };
       },
       copy: (text) => this.copied.push(text),
+      paste: async () => this.copied.at(-1) ?? '',
       open: (url, listener) => {
         const socket = connection.open(target, url, listener);
         this.sockets.push(socket);

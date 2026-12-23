@@ -49,8 +49,10 @@ export function robotHost(robot: MobileHost['robot']): MobileHost {
     save: (path, name, progress) => transfer(progress, (id) => Robot.save(id, path, name)),
     saveText: (text, name) => Robot.saveText(text, name),
     pick: async () => [...(await Robot.pick())],
+    readText: (file) => Robot.readText(file.id),
     upload: (file, path, progress) => transfer(progress, (id) => Robot.upload(id, file.id, path)),
     copy: (text) => Robot.copy(text),
+    paste: () => Robot.paste(),
     open(path, listener) {
       const id = ++last;
       listeners.set(id, listener);

@@ -133,6 +133,8 @@ class RobotModule(
         list
       }
 
+  override fun readText(file: String, promise: Promise) = work(promise) { files.text(file) }
+
   override fun upload(id: Double, file: String, path: String, promise: Promise) =
       work(promise) {
         transferring(id) { started, progress ->
@@ -170,6 +172,11 @@ class RobotModule(
   override fun copy(text: String) {
     val clipboard = reactApplicationContext.getSystemService(ClipboardManager::class.java)
     clipboard.setPrimaryClip(ClipData.newPlainText("", text))
+  }
+
+  override fun paste(promise: Promise) {
+    val clip = reactApplicationContext.getSystemService(ClipboardManager::class.java).primaryClip
+    promise.resolve(clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(reactApplicationContext)?.toString().orEmpty())
   }
 
   override fun connect(id: Double, path: String) {

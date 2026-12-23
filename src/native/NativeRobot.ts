@@ -34,7 +34,9 @@ export interface Spec extends TurboModule {
   saveText(text: string, name: string): Promise<boolean>;
   // Files the user chooses
   pick(): Promise<ReadonlyArray<NativePickedFile>>;
-  // One of them (file), as a POST
+  // One of them (file), of UTF-8 text
+  readText(file: string): Promise<string>;
+  // One of them, as a POST
   upload(id: number, file: string, path: string): Promise<NativeRobotAnswer>;
   cancel(id: number): void;
   // Opens a WebSocket of the robot's, as the id: never used before
@@ -45,6 +47,7 @@ export interface Spec extends TurboModule {
   takeFrame(id: number): ArrayBuffer | null;
   disconnect(id: number): void;
   copy(text: string): void;
+  paste(): Promise<string>;
   // In the phone's browser: a web page only
   openUrl(url: string): void;
   // Back to the list of robots

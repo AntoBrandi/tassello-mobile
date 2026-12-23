@@ -20,6 +20,8 @@ import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
 import okio.BufferedSink
+import okio.buffer
+import okio.source
 
 // Of the phone, not of reaching the robot
 class PhoneFileException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
@@ -77,6 +79,22 @@ class PhoneFiles(private val context: ReactApplicationContext) {
         from.use { copy(it, sink.outputStream(), progress, reading = true) }
       }
     }
+  }
+
+  fun text(id: String): String {
+    val file = picked[id] ?: throw PhoneFileException("Not a file that was chosen")
+    val bytes =
+        local {
+          resolver.openInputStream(file.uri)?.source()?.buffer()?.use {
+            it.request(MAX_TEXT + 1L)
+            it.buffer.readByteArray()
+          }
+        }
+            ?: throw PhoneFileException("${file.name} cannot be read")
+    if (bytes.size > MAX_TEXT) {
+      throw PhoneFileException("${file.name} is over ${MAX_TEXT / 1024 / 1024} MB")
+    }
+    return bytes.decodeToString()
   }
 
   // Where the user wants a file of the robot's; null: nowhere
@@ -156,6 +174,7 @@ class PhoneFiles(private val context: ReactApplicationContext) {
 
   private companion object {
     const val REQUEST = 4711
+    const val MAX_TEXT = 8 * 1024 * 1024
     val BINARY = "application/octet-stream".toMediaType()
   }
 }
