@@ -1,19 +1,27 @@
 package io.github.antobrandi.tassello
 
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
 import android.util.Log
 import com.facebook.react.BaseReactPackage
 import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.ArrayBuffer
 import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
-import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.Executors
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.ByteString
 
 // One robot, for the code of its widgets: src/native/NativeRobot.ts says what
 // each does. It knows neither the robot's key nor of any other robot.
@@ -26,8 +34,9 @@ class RobotModule(
     private val asked: Long,
 ) : NativeRobotSpec(context) {
   private val workers = Executors.newCachedThreadPool()
-  // The connection wanted now: what an older one says is not heard
-  @Volatile private var connection: Connection? = null
+  // Those open or opening, by the id JavaScript gave them: what others say is
+  // not heard
+  private val connections = ConcurrentHashMap<Int, Connection>()
 
   override fun modules(promise: Promise) =
       work(promise) {
@@ -53,18 +62,52 @@ class RobotModule(
         }
       }
 
-  override fun connect() {
-    disconnect()
-    val next = Connection()
-    connection = next
-    workers.execute { next.open() }
+  override fun connect(id: Double, path: String) {
+    val connection = Connection(id.toInt())
+    connections.put(connection.id, connection)?.close()
+    workers.execute { connection.open(path) }
   }
 
-  override fun send(text: String): Boolean = connection?.socket?.send(text) ?: false
+  override fun send(id: Double, text: String): Boolean = connections[id.toInt()]?.socket?.send(text) ?: false
 
-  override fun disconnect() {
-    connection?.close()
-    connection = null
+  override fun takeFrame(id: Double): ArrayBuffer? =
+      connections[id.toInt()]?.frames?.poll()?.let { ArrayBuffer.arrayBufferWithCopiedBytes(it.asByteBuffer()) }
+
+  override fun disconnect(id: Double) {
+    connections.remove(id.toInt())?.close()
+  }
+
+  // Web pages only, no other app's addresses; another's than the robot's once the
+  // user says so: its code may ask by itself
+  override fun openUrl(url: String) {
+    val address = Uri.parse(url)
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null || address.scheme !in WEB || address.host.isNullOrEmpty()) {
+      return
+    }
+    activity.runOnUiThread {
+      if (address.host == Uri.parse(if ("://" in target.address) target.address else "http://${target.address}").host) {
+        browse(activity, address)
+      } else {
+        AlertDialog.Builder(activity)
+            .setMessage(activity.getString(R.string.open_page, address.host))
+            .setPositiveButton(R.string.open) { _, _ -> browse(activity, address) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+      }
+    }
+  }
+
+  private fun browse(activity: Activity, address: Uri) {
+    try {
+      activity.startActivity(Intent(Intent.ACTION_VIEW, address).addCategory(Intent.CATEGORY_BROWSABLE))
+    } catch (e: ActivityNotFoundException) {
+      Log.w(NAME, "No browser", e)
+    }
+  }
+
+  override fun close() {
+    reactApplicationContext.currentActivity?.let { it.runOnUiThread(it::finish) }
   }
 
   override fun drawn() {
@@ -72,18 +115,21 @@ class RobotModule(
   }
 
   override fun invalidate() {
-    disconnect()
+    connections.keys.forEach { connections.remove(it)?.close() }
     workers.shutdownNow()
     super.invalidate()
   }
 
-  private inner class Connection : WebSocketListener() {
+  private inner class Connection(val id: Int) : WebSocketListener() {
     @Volatile var socket: WebSocket? = null
     @Volatile private var closed = false
+    // Those JavaScript was told of and did not take yet: the robot sends the next
+    // of a stream once the last was seen
+    val frames = ConcurrentLinkedQueue<ByteString>()
 
-    fun open() {
+    fun open(path: String) {
       try {
-        val opened = client.socket(target, this)
+        val opened = client.socket(target, path, this)
         if (opened == null) {
           say("closed", "", SIGNED_OUT)
         }
@@ -91,7 +137,8 @@ class RobotModule(
         if (closed) {
           opened?.cancel()
         }
-      } catch (e: IOException) {
+      } catch (e: Exception) {
+        // Not reached, or no path of the robot's
         say("closed", e.message.orEmpty(), GONE)
       }
     }
@@ -102,9 +149,10 @@ class RobotModule(
     }
 
     private fun say(kind: String, data: String, code: Int) {
-      if (connection === this) {
+      if (connections[id] === this) {
         emitOnSocket(
             Arguments.createMap().apply {
+              putInt("id", id)
               putString("kind", kind)
               putString("data", data)
               putInt("code", code)
@@ -119,6 +167,11 @@ class RobotModule(
     }
 
     override fun onMessage(webSocket: WebSocket, text: String) = say("text", text, 0)
+
+    override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+      frames += bytes
+      say("frame", "", 0)
+    }
 
     override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
       webSocket.close(1000, null)
@@ -142,6 +195,7 @@ class RobotModule(
     // As WebSocket codes: the server's own for a key that ended, and none
     const val SIGNED_OUT = 4401
     const val GONE = 1006
+    val WEB = setOf("http", "https")
   }
 }
 

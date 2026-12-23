@@ -6,7 +6,9 @@ import http from 'node:http';
 import https from 'node:https';
 import type { TLSSocket } from 'node:tls';
 
-import { proofText } from '../src/contract/mobile';
+import { WebSocket } from 'ws';
+
+import { proofText, type MobileSocket, type MobileSocketListener } from '../src/contract/mobile';
 import {
   ReachError,
   type Answer,
@@ -62,6 +64,27 @@ export class NodeConnection implements RobotConnection {
     }
     const answer = await this.send(target.address, target.fingerprint, method, path, body, known?.key);
     return { status: answer.status, body: answer.body };
+  }
+
+  // Over HTTP only
+  open({ id, address }: Target, path: string, listener: MobileSocketListener): MobileSocket {
+    const socket = new WebSocket(`ws://${address}${path}`, { headers: { Authorization: `Bearer ${this.keys.get(id)?.key}` } });
+    socket.binaryType = 'arraybuffer';
+    socket.on('open', () => listener.opened());
+    socket.on('message', (data, binary) => (binary ? listener.bytes(data as ArrayBuffer) : listener.text(data.toString())));
+    socket.on('close', (code, reason) => listener.closed(code, reason.toString()));
+    // Told by its close
+    socket.on('error', () => {});
+    return {
+      send(text) {
+        const open = socket.readyState === WebSocket.OPEN;
+        if (open) {
+          socket.send(text);
+        }
+        return open;
+      },
+      close: () => socket.close(),
+    };
   }
 
   async forget(id: string, target: Target | null): Promise<void> {

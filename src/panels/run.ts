@@ -1,9 +1,9 @@
 // Runs a module of a robot's: plain JavaScript as CommonJS, that gets from
-// require what the app shares with it and nothing else.
+// require what the app shares with it and nothing else. Returns its exports.
 
 import type { NativeModuleCode } from '../native/NativeRobot';
 
-export function run({ plugin, version, code }: NativeModuleCode, shared: Readonly<Record<string, unknown>>): void {
+export function run({ plugin, version, code }: NativeModuleCode, shared: Readonly<Record<string, unknown>>): unknown {
   const name = plugin ?? 'tassello';
   const require = (id: string): unknown => {
     if (!Object.prototype.hasOwnProperty.call(shared, id)) {
@@ -11,8 +11,9 @@ export function run({ plugin, version, code }: NativeModuleCode, shared: Readonl
     }
     return shared[id];
   };
-  const module = { exports: {} };
+  const module: { exports: unknown } = { exports: {} };
   // eslint-disable-next-line no-new-func
   const body = new Function('require', 'module', 'exports', `${code}\n//# sourceURL=${name}@${version}.js`);
   body(require, module, module.exports);
+  return module.exports;
 }

@@ -150,12 +150,12 @@ class RobotClient(
     }
   }
 
-  // The robot's WebSocket, as request; null: the key ended
-  fun socket(target: Target, listener: WebSocketListener): WebSocket? {
+  // A WebSocket of the robot's, as request; null: the key ended
+  fun socket(target: Target, path: String, listener: WebSocketListener): WebSocket? {
     val client = clientOf(target)
     val access = accessOf(client, target) as? Access.Open ?: return null
     // What a silent connection says after a while: the robot is gone
-    return client.newBuilder().pingInterval(5, TimeUnit.SECONDS).build().newWebSocket(requestTo(target.address, "/ws", access.key).build(), listener)
+    return client.newBuilder().pingInterval(5, TimeUnit.SECONDS).build().newWebSocket(requestTo(target.address, path, access.key).build(), listener)
   }
 
   private sealed interface Access {

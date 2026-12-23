@@ -1,4 +1,8 @@
 {
   "extends": "@react-native/typescript-config",
+  "compilerOptions": {
+    // Its sources are typed for another React Native
+    "paths": { "react-native-svg/src/elements/*": ["./node_modules/react-native-svg/lib/typescript/elements/*"] }
+  },
   "include": ["src/**/*.ts", "src/**/*.tsx"]
 }

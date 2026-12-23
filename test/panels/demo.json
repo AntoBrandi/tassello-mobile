@@ -1,0 +1,142 @@
+{
+  "id": "demo",
+  "name": "Demo",
+  "minRole": "viewer",
+  "statusBar": [
+    {
+      "id": "s1",
+      "type": "cpu-status",
+      "x": 0,
+      "w": 8,
+      "config": {}
+    },
+    {
+      "id": "s2",
+      "type": "disk-status",
+      "x": 8,
+      "w": 8,
+      "config": {}
+    },
+    {
+      "id": "s3",
+      "type": "ros-domain-status",
+      "x": 16,
+      "w": 4,
+      "config": {}
+    },
+    {
+      "id": "s4",
+      "type": "wheels.count",
+      "x": 20,
+      "w": 4,
+      "config": {}
+    }
+  ],
+  "widgets": [
+    {
+      "id": "speed",
+      "type": "speedometer",
+      "x": 0,
+      "y": 0,
+      "w": 4,
+      "h": 4,
+      "title": "Speed",
+      "config": {
+        "topic": "/cmd_vel"
+      }
+    },
+    {
+      "id": "drive",
+      "type": "button",
+      "x": 4,
+      "y": 0,
+      "w": 2,
+      "h": 1,
+      "title": "",
+      "config": {
+        "label": "Drive",
+        "command": "ros2 topic pub -r 20 /cmd_vel geometry_msgs/msg/Twist '{linear: {x: 0.5}, angular: {z: 0.25}}'"
+      }
+    },
+    {
+      "id": "ask",
+      "type": "button",
+      "x": 4,
+      "y": 1,
+      "w": 2,
+      "h": 1,
+      "title": "",
+      "config": {
+        "label": "Ask first",
+        "command": "echo asked; exit 3",
+        "confirm": true
+      }
+    },
+    {
+      "id": "empty",
+      "type": "button",
+      "x": 4,
+      "y": 2,
+      "w": 2,
+      "h": 1,
+      "title": "",
+      "config": {
+        "label": "Empty"
+      }
+    },
+    {
+      "id": "count",
+      "type": "button",
+      "x": 0,
+      "y": 4,
+      "w": 6,
+      "h": 3,
+      "title": "Output",
+      "config": {
+        "label": "Count",
+        "command": "for i in 1 2 3; do echo line $i; done",
+        "showOutput": true
+      }
+    },
+    {
+      "id": "gauge",
+      "type": "wheels.gauge",
+      "x": 0,
+      "y": 7,
+      "w": 3,
+      "h": 2,
+      "title": "",
+      "config": {}
+    },
+    {
+      "id": "broken",
+      "type": "wheels.broken",
+      "x": 3,
+      "y": 7,
+      "w": 3,
+      "h": 2,
+      "title": "",
+      "config": {}
+    },
+    {
+      "id": "cam",
+      "type": "camera",
+      "x": 0,
+      "y": 9,
+      "w": 3,
+      "h": 3,
+      "title": "Front camera",
+      "config": {}
+    },
+    {
+      "id": "odd",
+      "type": "other.thing",
+      "x": 3,
+      "y": 9,
+      "w": 3,
+      "h": 3,
+      "title": "",
+      "config": {}
+    }
+  ]
+}

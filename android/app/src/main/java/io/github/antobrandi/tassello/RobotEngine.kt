@@ -15,6 +15,7 @@ import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.facebook.react.runtime.ReactHostImpl
 import com.facebook.react.shell.MainReactPackage
 import com.facebook.react.uimanager.ViewManager
+import com.horcrux.svg.SvgPackage
 import com.reactnative.skia.RNSkiaPackage
 import com.swmansion.gesturehandler.RNGestureHandlerPackage
 
@@ -29,7 +30,7 @@ fun robotEngine(context: Context, robot: ReactPackage, failed: (Exception) -> Un
       DefaultReactHostDelegate(
           jsMainModulePath = "index",
           jsBundleLoader = JSBundleLoader.createAssetLoader(context, "assets://index.android.bundle", true),
-          reactPackages = listOf(DrawingPackage(), RNSkiaPackage(), RNGestureHandlerPackage(), robot),
+          reactPackages = listOf(DrawingPackage(), RNSkiaPackage(), RNGestureHandlerPackage(), ShapesPackage(), robot),
           exceptionHandler = failed,
           turboModuleManagerDelegateBuilder = DefaultTurboModuleManagerDelegate.Builder(),
       )
@@ -60,4 +61,16 @@ private class DrawingPackage : BaseReactPackage() {
     // From any address
     val REACHING_VIEWS = setOf("RCTImageView")
   }
+}
+
+// SVG's, but for its images, from any address too
+private class ShapesPackage : BaseReactPackage() {
+  private val all = SvgPackage()
+
+  override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? = all.getModule(name, reactContext)
+
+  override fun getReactModuleInfoProvider(): ReactModuleInfoProvider = all.getReactModuleInfoProvider()
+
+  override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> =
+      all.createViewManagers(reactContext).filter { it.name != "RNSVGImage" }
 }

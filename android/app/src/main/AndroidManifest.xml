@@ -22,19 +22,12 @@
         android:name=".MainActivity"
         android:label="@string/app_name"
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
-        android:launchMode="singleTask"
+        android:launchMode="singleTop"
         android:windowSoftInputMode="adjustResize"
         android:exported="true">
         <intent-filter>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
-        </intent-filter>
-        <!-- A robot's code, seen by the phone's own camera -->
-        <intent-filter>
-            <action android:name="android.intent.action.VIEW" />
-            <category android:name="android.intent.category.DEFAULT" />
-            <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="tassello" android:host="robot" />
         </intent-filter>
       </activity>
       <activity
@@ -43,6 +36,20 @@
         android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"
         android:windowSoftInputMode="adjustResize"
         android:exported="false" />
+      <!-- A robot's code, seen by the phone's own camera -->
+      <activity
+        android:name=".LinkActivity"
+        android:theme="@android:style/Theme.NoDisplay"
+        android:taskAffinity=""
+        android:excludeFromRecents="true"
+        android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="tassello" android:host="robot" />
+        </intent-filter>
+      </activity>
       <service android:name=".PanelsProcess" android:process=":panels" android:exported="false" />
       <activity android:name=".ScanActivity" android:label="@string/scan_title" android:exported="false" />
     </application>

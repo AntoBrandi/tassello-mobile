@@ -87,10 +87,11 @@ export function App({
   }, [listed]);
 
   const open = ({ robot, state }: RobotCard) => {
-    if (state === 'online') {
-      openPanels(robot);
-    } else if (state === 'signed-out' || state === 'certificate') {
+    if (state === 'signed-out' || state === 'certificate') {
       setPlace({ at: 'add', address: robot.addresses[0], link: null });
+    } else {
+      // Also one not heard of yet: they say what is wrong, and try again
+      openPanels(robot);
     }
   };
 

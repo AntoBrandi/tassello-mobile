@@ -31,4 +31,8 @@ export function closeOpenings(): void {
   }
   remove(Skia.Data, 'fromURI');
   remove(Skia, 'Video');
+  // By an address in memory, any
+  remove(Skia.Image, 'MakeImageFromNativeBuffer');
+  remove(Skia.Image, 'MakeImageFromNativeTexture');
+  remove(Skia.Image, 'MakeImageFromNativeTextureUnstable');
 }

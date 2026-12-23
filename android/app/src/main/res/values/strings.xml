@@ -6,5 +6,7 @@
     <string name="scan_denied">Tassello may not use the camera: allow it in the phone’s settings, or type the robot’s address instead</string>
     <string name="scan_no_camera">The camera does not start: type the robot’s address instead</string>
     <string name="panels_failed">The panels of %1$s stopped</string>
+    <string name="open_page">Open %1$s in the browser?</string>
+    <string name="open">Open</string>
     <string name="close">Close</string>
 </resources>

@@ -1,0 +1,8 @@
+{
+  "name": "wheels",
+  "version": "1.2.0",
+  "private": true,
+  "tassello": {
+    "mobile": "mobile.js"
+  }
+}

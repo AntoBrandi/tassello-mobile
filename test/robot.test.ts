@@ -1,55 +1,19 @@
 // The app's side of the contract against a real Tassello, over HTTP and HTTPS:
-// npm run test:robot, with ROS 2 sourced and Tassello next to this repository
-// (or at TASSELLO). Its robots have a ROS domain, folders and ports of their
-// own, and are not announced.
+// npm run test:robot, with ROS 2 sourced
 
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import http from 'node:http';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { NodeConnection } from './node_connection';
+import { ADMIN, TestRobots } from './tassello';
 import { RobotList } from '../src/robots/robot_list';
 import { FakeStorage } from '../src/robots/fakes';
 
-const TASSELLO = process.env.TASSELLO ?? path.resolve(__dirname, '..', '..', 'tassello');
-const PASSWORD = 'correct horse battery';
-const ADMIN = { username: 'admin', password: PASSWORD };
 const PLAIN = 'localhost:18095';
 const SECURE = 'https://localhost:18096';
-
-const dir = mkdtempSync(path.join(tmpdir(), 'tassello-mobile-'));
-const running: ChildProcess[] = [];
-
-async function until<T>(what: string, read: () => Promise<T | null>, ms = 20_000): Promise<T> {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 100))) {
-    const value = await read().catch(() => null);
-    if (value !== null) {
-      return value;
-    }
-  }
-  throw new Error(`Not in ${ms / 1000} s: ${what}`);
-}
-
-async function startRobot(name: string, address: string, options: string[] = []): Promise<void> {
-  const folder = path.join(dir, name);
-  const port = address.split(':').pop() ?? '';
-  const args = ['--port', port, '--panels-dir', `${folder}/panels`, '--auth-dir', `${folder}/auth`, '--name', name];
-  const child = spawn('node', ['src/server/cli.ts', ...args, '--node-name', name, '--no-discover', '--no-announce', ...options], {
-    cwd: TASSELLO,
-    env: { ...process.env, ROS_DOMAIN_ID: process.env.TASSELLO_TEST_DOMAIN ?? '77', TASSELLO_ADMIN_PASSWORD: PASSWORD },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let output = '';
-  for (const stream of [child.stdout, child.stderr]) {
-    stream.on('data', (data: Buffer) => (output += data.toString()));
-  }
-  running.push(child);
-  await until(name, () => new NodeConnection().identify(address)).catch((e: Error) => {
-    throw new Error(`${e.message}\n${output.slice(-2000)}`);
-  });
-}
+const robots = new TestRobots();
+const { dir } = robots;
 
 beforeAll(async () => {
   const [key, certificate] = [path.join(dir, 'key.pem'), path.join(dir, 'cert.pem')];
@@ -74,22 +38,11 @@ beforeAll(async () => {
     ],
     { stdio: 'ignore' },
   );
-  await startRobot('robot_plain', PLAIN);
-  await startRobot('robot_secure', SECURE, ['--tls-cert', certificate, '--tls-key', key]);
+  await robots.start('robot_plain', PLAIN);
+  await robots.start('robot_secure', SECURE, ['--tls-cert', certificate, '--tls-key', key]);
 }, 60_000);
 
-afterAll(async () => {
-  await Promise.all(
-    running.map(
-      (child) =>
-        new Promise((resolve) => {
-          child.once('exit', resolve);
-          child.kill('SIGINT');
-        }),
-    ),
-  );
-  rmSync(dir, { recursive: true, force: true });
-}, 20_000);
+afterAll(() => robots.stop(), 20_000);
 
 async function newList(address: string) {
   const connection = new NodeConnection();

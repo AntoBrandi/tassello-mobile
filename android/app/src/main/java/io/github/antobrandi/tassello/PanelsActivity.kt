@@ -3,11 +3,15 @@ package io.github.antobrandi.tassello
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
 import android.view.WindowManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactHost
 import com.facebook.react.defaults.DefaultReactActivityDelegate
@@ -30,15 +34,39 @@ class PanelsActivity : ReactActivity() {
       object : DefaultReactActivityDelegate(this, mainComponentName) {
         override fun getReactHost(): ReactHost = engine
 
-        override fun getLaunchOptions() = Bundle().apply { putString("name", intent.getStringExtra(NAME)) }
+        override fun getLaunchOptions() = Bundle().apply {
+          putString("name", intent.getStringExtra(NAME))
+          putString("address", intent.getStringExtra(ADDRESS))
+        }
       }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     // Nothing kept: the engine starts anew
     super.onCreate(null)
     shown++
+    colour()
+    // Clear of the phone's bars
+    findViewById<View>(android.R.id.content).let { content ->
+      ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+        view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keyboard.bottom))
+        WindowInsetsCompat.CONSUMED
+      }
+    }
     // A robot is looked at without touching the phone
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+  }
+
+  // Light or dark, as the panels follow
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    colour()
+  }
+
+  private fun colour() {
+    findViewById<View>(android.R.id.content).setBackgroundColor(getColor(R.color.panels_background))
+    matchBars()
   }
 
   override fun onDestroy() {
