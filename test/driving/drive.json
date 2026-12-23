@@ -1,0 +1,11 @@
+{
+  "id": "drive",
+  "name": "Drive",
+  "minRole": "viewer",
+  "statusBar": [],
+  "widgets": [
+    { "id": "camera", "type": "camera", "x": 0, "y": 0, "w": 12, "h": 7, "title": "Front camera", "config": { "topic": "/camera/image/compressed", "maxFps": 15 } },
+    { "id": "map", "type": "navigation", "x": 0, "y": 7, "w": 12, "h": 11, "title": "", "config": {} },
+    { "id": "teleop", "type": "teleop", "x": 0, "y": 18, "w": 12, "h": 8, "title": "", "config": { "topic": "/cmd_vel", "maxLinear": 0.8, "maxAngular": 1 } }
+  ]
+}

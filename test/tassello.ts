@@ -27,6 +27,14 @@ export class TestRobots {
   readonly dir = mkdtempSync(path.join(tmpdir(), 'tassello-mobile-'));
   private readonly running: ChildProcess[] = [];
 
+  private readonly env: NodeJS.ProcessEnv;
+
+  // domain: after the tests' first, for robots that are not to hear the others
+  constructor(domain = 0) {
+    const first = Number(process.env.TASSELLO_TEST_DOMAIN ?? 77);
+    this.env = { ...process.env, ROS_DOMAIN_ID: String(first + domain), TASSELLO_ADMIN_PASSWORD: PASSWORD };
+  }
+
   // Its panels are in <dir>/<name>/panels
   async start(name: string, address: string, options: string[] = []): Promise<void> {
     const folder = path.join(this.dir, name);
@@ -37,7 +45,7 @@ export class TestRobots {
       ['src/server/cli.ts', ...args, '--node-name', name, '--no-discover', '--no-announce', ...options],
       {
         cwd: TASSELLO,
-        env: { ...process.env, ROS_DOMAIN_ID: process.env.TASSELLO_TEST_DOMAIN ?? '77', TASSELLO_ADMIN_PASSWORD: PASSWORD },
+        env: this.env,
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     );
@@ -51,13 +59,25 @@ export class TestRobots {
     });
   }
 
+  // The robot itself (robot.py): the lines it prints, as they come
+  simulate(): string[] {
+    const child = spawn('/usr/bin/python3', [path.join(__dirname, 'robot.py')], { env: this.env });
+    const said: string[] = [];
+    child.stdout.on('data', (data: Buffer) => said.push(...data.toString().split('\n').filter(Boolean)));
+    child.stderr.on('data', (data: Buffer) => said.push(`! ${data.toString()}`));
+    this.running.push(child);
+    return said;
+  }
+
   async stop(): Promise<void> {
     await Promise.all(
       this.running.map(
         (child) =>
           new Promise((resolve) => {
             child.once('exit', resolve);
-            child.kill('SIGINT');
+            if (child.exitCode !== null || !child.kill('SIGINT')) {
+              resolve(null);
+            }
           }),
       ),
     );

@@ -29,6 +29,7 @@ export function AddRobotScreen({
   list,
   address: given,
   link,
+  allow,
   scan,
   onDone,
 }: {
@@ -37,6 +38,8 @@ export function AddRobotScreen({
   address: string | null;
   // A code opened from outside the app
   link: string | null;
+  // Asks to reach the phone's networks, unless it may already
+  allow: () => Promise<boolean>;
   // Shows the camera, and answers what the code it saw says; null: none
   scan: () => Promise<string | null>;
   onDone: () => void;
@@ -63,17 +66,27 @@ export function AddRobotScreen({
     }
   };
 
+  // Where the phone does not allow it, robots seem not to answer
+  const reach = async (find: () => Promise<Candidate | null>): Promise<Candidate | null> => {
+    const allowed = await allow();
+    try {
+      return await find();
+    } catch (e) {
+      throw allowed ? e : new Error('Tassello may not reach devices on your networks: allow it in the phone’s settings');
+    }
+  };
+
   const find = (input: string) =>
     attempt(async () => {
       const address = parseAddress(input);
       if (!address) {
         throw new Error('That is not an address, such as 192.168.1.40 or robot.local:8080');
       }
-      setCandidate(await list.find(address));
+      setCandidate(await reach(() => list.find(address)));
     });
 
   const findLink = async (text: string): Promise<Candidate> => {
-    const found = await list.findLink(text);
+    const found = await reach(() => list.findLink(text));
     if (!found) {
       throw new Error('That is not a robot’s code: it is on its page, in the account menu, Phones…');
     }

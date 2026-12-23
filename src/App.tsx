@@ -86,6 +86,13 @@ export function App({
     return () => subscription.remove();
   }, [listed]);
 
+  // Asked when a robot is to be reached, if not before
+  const allow = async () => {
+    const now = (await access.granted()) || (await access.ask());
+    setAllowed(now);
+    return now;
+  };
+
   const open = ({ robot, state }: RobotCard) => {
     if (state === 'signed-out' || state === 'certificate') {
       setPlace({ at: 'add', address: robot.addresses[0], link: null });
@@ -109,7 +116,7 @@ export function App({
           <RobotsScreen
             cards={cards}
             nearby={list.unknown(nearby)}
-            onAllow={allowed === false ? () => void access.ask().then(setAllowed) : null}
+            onAllow={allowed === false ? () => void allow() : null}
             onOpen={open}
             onRemove={remove}
             onAdd={() => setPlace({ at: 'add', address: null, link: null })}
@@ -121,6 +128,7 @@ export function App({
             list={list}
             address={place.address}
             link={place.link}
+            allow={allow}
             scan={scan}
             onDone={() => setPlace({ at: 'robots' })}
           />

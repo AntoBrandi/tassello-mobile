@@ -154,3 +154,33 @@ test('a code scanned in the app adds its robot; one opened from outside asks fir
   expect(labelled(tree, /^Warehouse 1/)).toBeDefined();
   await act(async () => tree.unmount());
 });
+
+test('an address typed before the phone’s networks are allowed: they are asked for first', async () => {
+  const { connection, list, discovery, access, scan, openPanels } = setUp();
+  connection.robots.set(A, { identity: identity(), fingerprint: null, trusted: false });
+  access.allowed = false;
+  const answers = [false, true];
+  const ask = jest.fn(async () => (access.allowed = answers.shift()!));
+  let tree!: ReactTestRenderer;
+  await act(
+    async () =>
+      void (tree = create(
+        <App
+          list={list}
+          discovery={discovery}
+          access={{ ...access, granted: async () => access.allowed, ask }}
+          scan={scan}
+          openPanels={openPanels}
+        />,
+      )),
+  );
+  await act(async () => labelled(tree, 'Add').props.onPress());
+  await act(async () => labelled(tree, 'Address').props.onChangeText('192.168.1.99:8080'));
+  await act(async () => labelled(tree, 'Continue').props.onPress());
+  expect(texts(tree)).toContain('allow it in the phone’s settings');
+  await act(async () => labelled(tree, 'Address').props.onChangeText(A));
+  await act(async () => labelled(tree, 'Continue').props.onPress());
+  expect(ask).toHaveBeenCalledTimes(2);
+  expect(labelled(tree, 'Username')).toBeDefined();
+  await act(async () => tree.unmount());
+});

@@ -120,12 +120,12 @@
     },
     {
       "id": "cam",
-      "type": "camera",
+      "type": "terminal",
       "x": 0,
       "y": 9,
       "w": 3,
       "h": 3,
-      "title": "Front camera",
+      "title": "",
       "config": {}
     },
     {
