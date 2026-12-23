@@ -37,7 +37,7 @@ export default definePlugin({
   statusWidgets: [
     defineStatusWidget({
       ...{ type: 'wheels.count', name: 'Wheels', description: '', icon: NodesIcon, defaultWidth: 4, minWidth: 1, properties: [] },
-      component: () => <StatusReadout value="4" title="Four wheels" />,
+      component: () => <StatusReadout icon={<NodesIcon />} value="4" title="Four wheels" />,
     }),
   ],
   defaults: { 'wheels.gauge': { topic: '/wheels' }, speedometer: { maxSpeed: 0.8 } },
