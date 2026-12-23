@@ -3,7 +3,7 @@
 
 import type { MobileEntry, MobileHost, MobilePluginModule } from '../contract/mobile';
 import type { NativeModuleCode } from '../native/NativeRobot';
-import { run } from './run';
+import { parts, run } from './run';
 
 export interface RobotPanels {
   Panels: React.ComponentType<{ plugins: MobilePluginModule[] }>;
@@ -25,13 +25,14 @@ export function load(
   if (!Panels || !native) {
     throw new Error('Its Tassello has no panels in its code for phones');
   }
+  const kit = { ...shared, 'tassello/native': parts('tassello/native', native) };
   const plugins = modules.flatMap((module): MobilePluginModule[] => {
     const { plugin: name, version } = module;
     if (name === null) {
       return [];
     }
     try {
-      const { default: plugin } = run(module, { ...shared, 'tassello/native': native }) as { default?: unknown };
+      const { default: plugin } = run(module, kit) as { default?: unknown };
       return [{ name, version, plugin, error: null }];
     } catch (e) {
       // The others' widgets are there all the same

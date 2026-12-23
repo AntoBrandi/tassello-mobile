@@ -76,3 +76,6 @@ yarn-error.log
 
 # The JavaScript bundle of npm run bundle
 /build/
+
+# Built by the tests
+/test/wheels/dist/

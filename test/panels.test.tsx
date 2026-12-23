@@ -17,7 +17,9 @@ const robot = new OpenedRobot(ADDRESS);
 
 beforeAll(async () => {
   cpSync(path.join(__dirname, 'panels'), path.join(robots.dir, 'warehouse', 'panels'), { recursive: true });
-  await robots.start('warehouse', ADDRESS, ['--plugin', path.join(__dirname, 'wheels')]);
+  const wheels = path.join(__dirname, 'wheels');
+  robots.build(wheels);
+  await robots.start('warehouse', ADDRESS, ['--plugin', wheels]);
   await robot.open();
 }, 60_000);
 

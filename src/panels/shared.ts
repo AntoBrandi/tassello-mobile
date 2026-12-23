@@ -50,7 +50,9 @@ import TextPath from 'react-native-svg/src/elements/TextPath';
 import TSpan from 'react-native-svg/src/elements/TSpan';
 import Use from 'react-native-svg/src/elements/Use';
 
-export const reactNative = {
+import { parts } from './run';
+
+export const reactNative = parts('react-native', {
   AccessibilityInfo,
   ActivityIndicator,
   Animated,
@@ -75,11 +77,11 @@ export const reactNative = {
   processColor,
   useColorScheme,
   useWindowDimensions,
-};
+});
 
 // Of react-native-svg: what it draws, each from its own file. Its index has its
 // images too, whose module the engine does not have.
-export const shapes = {
+export const shapes = parts('react-native-svg', {
   Svg,
   Circle,
   ClipPath,
@@ -101,4 +103,4 @@ export const shapes = {
   Text: SvgText,
   TextPath,
   Use,
-};
+});

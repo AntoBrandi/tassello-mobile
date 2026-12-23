@@ -2,7 +2,7 @@
 // announced. With ROS 2 sourced, and Tassello next to this repository (or at
 // TASSELLO).
 
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -33,6 +33,14 @@ export class TestRobots {
   constructor(domain = 0) {
     const first = Number(process.env.TASSELLO_TEST_DOMAIN ?? 77);
     this.env = { ...process.env, ROS_DOMAIN_ID: String(first + domain), TASSELLO_ADMIN_PASSWORD: PASSWORD };
+  }
+
+  // A plugin's module for phones, as npm run build makes it in the plugin's folder
+  build(plugin: string): void {
+    const script = `import { build } from 'vite'; import { tasselloMobile } from './src/vite/index.ts';
+      await build({ root: ${JSON.stringify(plugin)}, configFile: false, logLevel: 'error',
+        plugins: [tasselloMobile({ entry: 'mobile.tsx' })] });`;
+    execFileSync('node', ['--input-type=module', '-e', script], { cwd: TASSELLO, stdio: 'inherit' });
   }
 
   // Its panels are in <dir>/<name>/panels

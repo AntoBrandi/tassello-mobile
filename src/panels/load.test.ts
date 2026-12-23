@@ -1,18 +1,19 @@
-import type { MobileHost } from '../contract/mobile';
+import { MODULE_MARK, type MobileHost } from '../contract/mobile';
 import { load } from './load';
 
 const host = { robot: { name: 'Warehouse 1', address: '192.168.1.40:8080' } } as MobileHost;
 const own = {
   plugin: null,
   version: '2.1.0',
-  code: `const { host } = require('tassello/host');
+  code: `${MODULE_MARK}
+    const { host } = require('tassello/host');
     exports.Panels = () => host.robot.name;
     exports.native = { definePlugin: (plugin) => plugin };`,
 };
 const wheels = {
   plugin: 'wheels',
   version: '1.0.0',
-  code: `exports.default = require('tassello/native').definePlugin({ widgets: [] });`,
+  code: `${MODULE_MARK} exports.default = require('tassello/native').definePlugin({ widgets: [] });`,
 };
 
 test('Tassello’s module draws the panels, and gives the plugins’ what they are made with', () => {
@@ -22,7 +23,7 @@ test('Tassello’s module draws the panels, and gives the plugins’ what they a
 });
 
 test('a plugin that fails is told, and does not stop the others; it does not get the robot itself', () => {
-  const nosy = { plugin: 'nosy', version: '1.0.0', code: `require('tassello/host');` };
+  const nosy = { plugin: 'nosy', version: '1.0.0', code: `${MODULE_MARK} require('tassello/host');` };
   const { plugins } = load([own, nosy, wheels], {}, host)!;
   expect(plugins.map(({ error }) => error)).toEqual(['nosy asks for tassello/host, which this app does not have', null]);
 });
@@ -30,5 +31,5 @@ test('a plugin that fails is told, and does not stop the others; it does not get
 test('a Tassello without panels for phones, or with others than the app knows', () => {
   expect(load([], {}, host)).toBeNull();
   expect(load([wheels], {}, host)).toBeNull();
-  expect(() => load([{ ...own, code: 'exports.Panels = 1;' }], {}, host)).toThrow('no panels');
+  expect(() => load([{ ...own, code: `${MODULE_MARK} exports.Panels = 1;` }], {}, host)).toThrow('no panels');
 });
