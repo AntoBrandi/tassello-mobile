@@ -1,0 +1,5 @@
+{
+  "extends": "@react-native/typescript-config",
+  "compilerOptions": { "types": ["node", "jest"], "lib": ["ES2023"] },
+  "include": ["*.ts"]
+}
