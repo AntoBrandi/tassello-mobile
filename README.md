@@ -49,9 +49,14 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 `-PreactNativeArchitectures=arm64-v8a` builds for today's phones only, `x86_64` for the emulator:
-sooner, and smaller. From the emulator, the computer is at `10.0.2.2`; it does not hear the robots
-announced on the computer's network. The release build is signed with the public debug key: for
-trying it, not for giving it out.
+sooner, and smaller. `package.json`'s version is the app's, and its `config.tassello` the Tassello that the
+workflows on GitHub build the demo robot of. From the emulator, the computer is at `10.0.2.2`; it does not hear the robots
+announced on the computer's network. The release build is signed with the public debug key, for
+trying it, unless it is given another: [docs/release.md](docs/release.md) says how versions are made.
+
+## Privacy
+
+The app talks to your robots and to nobody else: [PRIVACY.md](PRIVACY.md).
 
 ## Licence
 

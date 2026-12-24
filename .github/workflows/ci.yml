@@ -69,4 +69,6 @@ jobs:
         working-directory: .tassello
       - run: npm ci --prefix mobile --ignore-scripts && npm run build:node && npm run build:mobile
         working-directory: .tassello
+      # Of test/robot.py, which stands for a robot
+      - run: apt-get update -q && apt-get install -qy python3-numpy python3-pil
       - run: source /opt/ros/jazzy/setup.bash && npm run test:robot

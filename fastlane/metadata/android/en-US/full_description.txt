@@ -1,0 +1,25 @@
+Your robots' panels on your phone. The app finds the robots on your network that run Tassello, the open source web interface for ROS 2, shows how each one is, and opens its panels: drawn natively, not a web page.
+
+No robot at hand? Try the demo robot the app comes with: a simulated one that drives around a few rooms, with a camera, a lidar and a map.
+
+YOUR ROBOTS IN ONE LIST
+• Those on your network appear by themselves; add others by their address, or by scanning the code on their page
+• Battery, charging, emergency stop, and the worst of their diagnostics at a glance
+• Sign in once: each phone has a key of its own, which you can remove on the robot
+
+WHAT YOU SEE IS UP TO EACH ROBOT
+Each robot serves its own panels, laid out for phones, with all of Tassello's widgets:
+• Teleop with a joystick, navigation goals on the map, arm and head control
+• Camera images, the robot in 3D with its laser scans and point clouds, plots of any topic
+• Diagnostics, logs, topics, nodes, services and parameters
+• Behavior trees, to follow and to edit
+• Terminal, files, recordings, network, system monitor
+And the widgets of your own plugins.
+
+PRIVATE BY DESIGN
+The app talks to your robots directly, over your Wi-Fi, a robot's hotspot or your VPN. There is no account, no cloud in between, no ads and no tracking.
+
+You need Tassello on the robot: npm install -g tassello. It is free and open source, and so is this app:
+https://github.com/AntoBrandi/tassello-mobile
+
+ROS is a trademark of Open Source Robotics Foundation. This app is not affiliated with it.
