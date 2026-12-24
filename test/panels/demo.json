@@ -119,14 +119,14 @@
       "config": {}
     },
     {
-      "id": "cam",
+      "id": "term",
       "type": "terminal",
       "x": 0,
       "y": 9,
       "w": 3,
       "h": 3,
       "title": "",
-      "config": {}
+      "config": { "command": "read n; exit $n" }
     },
     {
       "id": "odd",

@@ -23,6 +23,7 @@ export interface Touch {
 const gestures = {
   usePanGesture: (config: unknown) => config,
   GestureDetector: ({ children }: { gesture: unknown; children: React.ReactNode }) => children,
+  GestureHandlerRootView: ({ children }: { children: React.ReactNode }) => children,
 };
 
 export class OpenedRobot {

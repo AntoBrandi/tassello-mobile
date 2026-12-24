@@ -37,7 +37,7 @@ test('the panels, with the status bar, a plugin’s widgets, and those only the 
   await robot.shows(/^Gauge of \/wheels: /);
   await robot.shows(/^This widget failed: no wheels$/);
   await robot.shows(/^other\.thing: only in the browser/);
-  await robot.press('Terminal: only in the browser. Open it there');
+  await robot.press('other.thing: only in the browser. Open it there');
   expect(robot.pages).toEqual([`http://${ADDRESS}/#/demo`]);
 });
 
@@ -72,6 +72,23 @@ test('the speedometer follows the robot’s commands, on a scale the plugin set'
   await robot.gone(/^Running/);
   // No longer commanded: taken as stopped
   await robot.shows(/^0\.00 m\/s$/);
+});
+
+test('a terminal is typed in, its program ends and starts again', async () => {
+  await robot.layOut(
+    robot.find((props) => props.onLayout && props.accessibilityLabel === 'The terminal’s screen'),
+    360,
+    240,
+  );
+  await robot.press('Show the keyboard');
+  const field = () => robot.find((props) => props.onChangeText && props.accessibilityLabel === 'Typed in the terminal');
+  // Its command waits for a number, and ends with it
+  await robot.wait(500);
+  await act(async () => field().props.onChangeText(`${field().props.value}3\n`));
+  await robot.shows(/^Exited with code 3$/);
+  await robot.press('Start again');
+  await robot.gone(/^Exited with code/);
+  await robot.press('Back in the panel');
 });
 
 test('another panel, then the first again; a connection lost and found', async () => {

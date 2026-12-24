@@ -18,6 +18,10 @@ export async function loadSkia(): Promise<Record<string, unknown>> {
     // Its modules look for it there
     Object.assign(globalThis, { CanvasKit: canvasKit });
     skia = { ...require(`${web}/types`), Skia: require(`${web}/web`).JsiSkApi(canvasKit), SkiaPictureView };
+    // It finds none of the computer's: the one it has, monospace
+    const { JsiSkTypeface } = require(`${web}/web/JsiSkTypeface`);
+    const typeface = new JsiSkTypeface(canvasKit, canvasKit.Typeface.GetDefault());
+    skia.Skia.FontMgr.System = () => ({ matchFamilyStyle: () => typeface });
   }
   return skia;
 }
