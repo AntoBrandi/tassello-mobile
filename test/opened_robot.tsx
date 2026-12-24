@@ -34,6 +34,8 @@ export class OpenedRobot {
   // The phone's clipboard, over time
   readonly copied: string[] = [];
   readonly kept = new Map<string, string>();
+  // How many times its panels were left
+  left = 0;
   // The robot's files kept on the phone, by name
   readonly saved = new Map<string, Buffer>();
   // Those chosen on the phone when asked
@@ -97,7 +99,7 @@ export class OpenedRobot {
         return socket;
       },
       openUrl: (url) => this.pages.push(url),
-      close: () => {},
+      close: () => void this.left++,
       drawn: () => {},
     };
     const { modules } = JSON.parse((await host.request('GET', '/api/mobile', null)).body) as MobileCode;

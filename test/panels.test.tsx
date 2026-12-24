@@ -1,7 +1,7 @@
 // The panels a real Tassello gives phones, used: npm run test:robot, with ROS 2
 // sourced and Tassello built
 
-import { cpSync } from 'node:fs';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { act } from 'react-test-renderer';
@@ -14,9 +14,14 @@ jest.setTimeout(30_000);
 const ADDRESS = 'localhost:18097';
 const robots = new TestRobots();
 const robot = new OpenedRobot(ADDRESS);
+const tree = path.join(robots.dir, 'tree.xml');
 
 beforeAll(async () => {
-  cpSync(path.join(__dirname, 'panels'), path.join(robots.dir, 'warehouse', 'panels'), { recursive: true });
+  const panels = path.join(robots.dir, 'warehouse', 'panels');
+  cpSync(path.join(__dirname, 'panels'), panels, { recursive: true });
+  writeFileSync(tree, '<root BTCPP_format="4">\n  <BehaviorTree ID="Dock"/>\n</root>\n');
+  const editor = { id: 'e', type: 'behavior-tree-editor', x: 0, y: 0, w: 6, h: 8, title: '', config: { tree } };
+  writeFileSync(path.join(panels, 'tree.json'), JSON.stringify({ id: 'tree', name: 'Tree', statusBar: [], widgets: [editor] }));
   const wheels = path.join(__dirname, 'wheels');
   robots.build(wheels);
   await robots.start('warehouse', ADDRESS, ['--plugin', wheels]);
@@ -89,6 +94,31 @@ test('a terminal is typed in, its program ends and starts again', async () => {
   await robot.press('Start again');
   await robot.gone(/^Exited with code/);
   await robot.press('Back in the panel');
+});
+
+test('a behavior tree is edited and saved; leaving before is asked about', async () => {
+  await robot.press('Tree');
+  await robot.shows(/^1 problem$/);
+  await robot.press('Add a node');
+  await robot.shows(/^Add to BehaviorTree “Dock”$/);
+  const search = robot.find((props) => props.onChangeText && props.placeholder === 'Search the nodes');
+  await act(async () => search.props.onChangeText('alwayssuccess'));
+  await robot.press('AlwaysSuccess');
+  await robot.shows(/^tree\.xml · changed$/);
+  await robot.gone(/^1 problem$/);
+
+  await robot.press('Back to the robots');
+  await robot.shows(/^Leave without saving\?$/);
+  await robot.press('Cancel');
+  expect(robot.left).toBe(0);
+  await robot.press('Save');
+  await robot.shows(/^tree\.xml · saved$/);
+  expect(readFileSync(tree, 'utf8')).toBe(
+    '<root BTCPP_format="4">\n  <BehaviorTree ID="Dock">\n    <AlwaysSuccess/>\n  </BehaviorTree>\n</root>\n',
+  );
+  await robot.press('Back to the robots');
+  expect(robot.left).toBe(1);
+  await robot.press('Demo');
 });
 
 test('another panel, then the first again; a connection lost and found', async () => {
