@@ -13,7 +13,7 @@ import { useTheme } from '../screens/theme';
 import { closeOpenings } from './closed';
 import { gl } from './gl';
 import { robotHost } from './host';
-import { load, type RobotPanels } from './load';
+import { demoHost, load, type RobotPanels } from './load';
 import { reactNative, shapes } from './shared';
 
 const SHARED = {
@@ -39,7 +39,9 @@ export function Panels({ name, address }: { name: string; address: string }) {
   // The robot's code says when it is on the screen
   const [drawn, setDrawn] = useState(false);
   const host = useMemo(() => {
-    const robot = robotHost({ name, address });
+    const demo = Robot.demo();
+    const phone = robotHost({ name, address });
+    const robot = demo === null ? phone : demoHost(demo, phone);
     return {
       ...robot,
       drawn() {

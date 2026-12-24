@@ -30,6 +30,9 @@ export interface Spec extends TurboModule {
   // is
   modules(): Promise<ReadonlyArray<NativeModuleCode>>;
   part(hash: string): string;
+  // The module that stands for the robot (MobileDemo of src/contract/mobile.ts),
+  // if it is the demo's
+  demo(): string | null;
   // path: on the robot, nowhere else
   request(method: string, path: string, body: string | null): Promise<NativeRobotAnswer>;
   // What it answers a GET, as it is

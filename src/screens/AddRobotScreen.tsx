@@ -31,6 +31,7 @@ export function AddRobotScreen({
   link,
   allow,
   scan,
+  onDemo,
   onDone,
 }: {
   list: RobotList;
@@ -42,6 +43,8 @@ export function AddRobotScreen({
   allow: () => Promise<boolean>;
   // Shows the camera, and answers what the code it saw says; null: none
   scan: () => Promise<string | null>;
+  // Opens the demo robot; null: there is none
+  onDemo: (() => void) | null;
   onDone: () => void;
 }) {
   const theme = useTheme();
@@ -147,6 +150,12 @@ export function AddRobotScreen({
             onSubmitEditing={() => void find(typed)}
           />
           <Button label="Continue" quiet busy={busy} disabled={!typed.trim()} onPress={() => void find(typed)} />
+          {onDemo && (
+            <>
+              <Text style={[styles.text, { color: theme.muted }]}>No robot at hand?</Text>
+              <Button label="Try a demo robot" quiet onPress={onDemo} />
+            </>
+          )}
         </>
       )}
       {candidate && problem && (

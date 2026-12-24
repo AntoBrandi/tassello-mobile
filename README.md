@@ -6,7 +6,7 @@ each robot serves its own.
 
 **In the making.** What there is: the list of robots, with how each is; adding one, found on the
 phone's network, by its address, or by the code on its page; and their panels, with the widgets
-their Tassello draws on phones, its plugins' too.
+their Tassello draws on phones, its plugins' too. Without a robot, a simulated one the app holds.
 
 What a robot does for the app is in Tassello's `docs/mobile.md`.
 
@@ -20,6 +20,7 @@ What a robot does for the app is in Tassello's `docs/mobile.md`.
 | `src/native/connection.ts` | How robots are reached: the rules the Android side follows, which alone holds the keys |
 | `src/native/NativeTassello.ts` | The Android side's interface, from which React Native generates its own |
 | `android/app/src/main/java/` | The Android side: `RobotClient` (reaching robots, certificates, proofs), `KeyVault` (their keys, encrypted by the phone's Keystore), `RobotSockets` (through the network a robot is on), `Discovery` (mDNS), `ScanActivity` (a robot's code) |
+| `scripts/demo.mjs` | Puts the demo robot in the app: Tassello's own panels, and a robot made up for them |
 | `test/` | The same rules on Node, against a real Tassello |
 
 ## Working on it
@@ -30,9 +31,12 @@ npm test                  # the app's own tests
 npm run typecheck && npm run lint
 npm run test:robot        # against real robots, over HTTP and HTTPS: with ROS 2 sourced
 npm run sync-contract     # after a change to Tassello's src/shared/mobile.ts
+npm run demo              # puts the demo robot in the app, before building it
 ```
 
-The last two take Tassello from `../tassello`, or from the folder in `TASSELLO`.
+The last three take Tassello from `../tassello`, or from the folder in `TASSELLO`: built, with
+`npm run build:node` for the robots and `npm run build:mobile` for the demo. An app built without
+the demo does not offer it.
 
 Building the app takes JDK 17 (`JAVA_HOME`) and the Android SDK (`ANDROID_HOME`): platform 37,
 build tools 37.0.0, NDK 28.2.13676358, CMake 3.22.1. It is for Android 10 and later.

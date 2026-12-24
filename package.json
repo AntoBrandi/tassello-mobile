@@ -10,7 +10,8 @@
     "test": "jest --selectProjects app",
     "test:robot": "jest --selectProjects robot --forceExit",
     "bundle": "react-native bundle --platform android --dev false --entry-file index.js --bundle-output build/index.android.js",
-    "sync-contract": "node scripts/sync-contract.mjs"
+    "sync-contract": "node scripts/sync-contract.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "@shopify/react-native-skia": "^2.14.0",

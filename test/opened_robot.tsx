@@ -7,7 +7,9 @@ import * as jsxRuntime from 'react/jsx-runtime';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import type { MobileCode, MobileHost, MobileSocket } from '../src/contract/mobile';
+import type { Target } from '../src/native/connection';
 import { load } from '../src/panels/load';
+import type { ModuleCode } from '../src/panels/run';
 import { reactNative, shapes } from '../src/panels/shared';
 import { loadSkia } from './skia';
 import { NodeConnection } from './node_connection';
@@ -55,9 +57,23 @@ export class OpenedRobot {
     const target = { id: identity.id, address, fingerprint: null };
     expect((await connection.signIn(target, ADMIN, 'Test phone')).status).toBe(201);
 
-    const host: MobileHost = {
+    const host = this.phone(target, identity.name);
+    const { modules } = JSON.parse((await host.request('GET', '/api/mobile', null)).body) as MobileCode;
+    const code = await Promise.all(
+      modules.map(async ({ plugin, part, version, url }) => {
+        const { body } = await host.request('GET', url, null);
+        return { plugin, part, version, code: () => body };
+      }),
+    );
+    await this.show(code, host);
+  }
+
+  // What the app gives a robot's code
+  phone(target: Target = { id: 'demo', address: this.address, fingerprint: null }, title = 'Demo robot'): MobileHost {
+    const { address, connection } = this;
+    return {
       contract: 1,
-      robot: { name: identity.name, address },
+      robot: { name: title, address },
       request: (method, url, body) => connection.request(target, method, url, body ?? undefined),
       bytes: async (url) => {
         const { status, bytes } = await connection.bytes(target, url);
@@ -102,13 +118,9 @@ export class OpenedRobot {
       close: () => void this.left++,
       drawn: () => {},
     };
-    const { modules } = JSON.parse((await host.request('GET', '/api/mobile', null)).body) as MobileCode;
-    const code = await Promise.all(
-      modules.map(async ({ plugin, part, version, url }) => {
-        const { body } = await host.request('GET', url, null);
-        return { plugin, part, version, code: () => body };
-      }),
-    );
+  }
+
+  async show(code: ModuleCode[], host: MobileHost): Promise<void> {
     const shared = {
       react: React,
       'react/jsx-runtime': jsxRuntime,

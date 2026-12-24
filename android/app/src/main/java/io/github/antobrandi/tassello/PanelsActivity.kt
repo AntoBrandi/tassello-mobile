@@ -23,7 +23,7 @@ class PanelsActivity : ReactActivity() {
   private val engine by lazy {
     val target = Target(intent.getStringExtra(ID)!!, intent.getStringExtra(ADDRESS)!!, intent.getStringExtra(FINGERPRINT))
     val client = (application as MainApplication).client
-    val code = RobotCodeStore(client, File(cacheDir, "robots"))
+    val code = if (target.id == DemoCode.ID) DemoCode(this) else RobotCodeStore(client, File(cacheDir, "robots"))
     val robot = RobotPackage { RobotModule(it, target, client, code, intent.getLongExtra(ASKED, 0)) }
     robotEngine(applicationContext, robot, ::failed)
   }

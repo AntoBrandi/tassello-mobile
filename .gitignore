@@ -77,5 +77,8 @@ yarn-error.log
 # The JavaScript bundle of npm run bundle
 /build/
 
+# Tassello's: npm run demo
+/android/app/src/main/assets/demo/
+
 # Built by the tests
 /test/wheels/dist/

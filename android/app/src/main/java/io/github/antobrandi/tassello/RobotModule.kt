@@ -39,7 +39,7 @@ class RobotModule(
     context: ReactApplicationContext,
     private val target: Target,
     private val client: RobotClient,
-    private val code: RobotCodeStore,
+    private val code: PanelsCode,
     // SystemClock.elapsedRealtime when the user asked for the panels
     private val asked: Long,
 ) : NativeRobotSpec(context) {
@@ -89,6 +89,8 @@ class RobotModule(
       code.codeOf(target, part.module)
     }
   }
+
+  override fun demo(): String? = (code as? DemoCode)?.robot()
 
   override fun request(method: String, path: String, body: String?, promise: Promise) =
       work(promise) { toMap(client.request(target, method, path, body, patient = true)) }

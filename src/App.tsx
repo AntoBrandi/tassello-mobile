@@ -20,12 +20,15 @@ export function App({
   access,
   scan,
   openPanels,
+  openDemo = null,
 }: {
   list: RobotList;
   discovery: Discovery;
   access: NetworkAccess;
   scan: () => Promise<string | null>;
   openPanels: (robot: SavedRobot) => void;
+  // A robot that is not there; null: the app has none
+  openDemo?: (() => void) | null;
 }) {
   const theme = useTheme();
   const scheme = useColorScheme();
@@ -120,6 +123,7 @@ export function App({
             onOpen={open}
             onRemove={remove}
             onAdd={() => setPlace({ at: 'add', address: null, link: null })}
+            onDemo={openDemo}
             onAddNearby={({ address }) => setPlace({ at: 'add', address, link: null })}
           />
         ) : (
@@ -130,6 +134,7 @@ export function App({
             link={place.link}
             allow={allow}
             scan={scan}
+            onDemo={openDemo}
             onDone={() => setPlace({ at: 'robots' })}
           />
         )}

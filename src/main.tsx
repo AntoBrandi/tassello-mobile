@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { App } from './App';
 import { networkAccess } from './native/access';
-import { connection, discovery, openPanels, phoneName, scan, storage } from './native/robots';
+import { connection, discovery, openDemo, openPanels, phoneName, scan, storage } from './native/robots';
 import { RobotList } from './robots/robot_list';
 
 export function Main() {
@@ -12,5 +12,5 @@ export function Main() {
   useEffect(() => {
     void list.load();
   }, [list]);
-  return <App list={list} discovery={discovery} access={networkAccess} scan={scan} openPanels={openPanels} />;
+  return <App list={list} discovery={discovery} access={networkAccess} scan={scan} openPanels={openPanels} openDemo={openDemo} />;
 }

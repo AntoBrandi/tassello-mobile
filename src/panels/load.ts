@@ -1,7 +1,14 @@
 // Runs what a robot gives phones: Tassello's own module, whose panels are
 // shown, then the plugins'
 
-import { VIEWER_PART, type MobileEntry, type MobileHost, type MobilePluginModule, type MobileViewer } from '../contract/mobile';
+import {
+  VIEWER_PART,
+  type MobileDemo,
+  type MobileEntry,
+  type MobileHost,
+  type MobilePluginModule,
+  type MobileViewer,
+} from '../contract/mobile';
 import { later, opened, parts, run, type ModuleCode } from './run';
 
 export interface RobotPanels {
@@ -47,3 +54,8 @@ export function load(
   });
   return { Panels: Panels as RobotPanels['Panels'], plugins };
 }
+
+// The host of the demo robot, whose module the app holds: of the phone's, but
+// for what a robot answers
+export const demoHost = (code: string, phone: MobileHost): MobileHost =>
+  (run({ plugin: null, part: 'demo.js', version: 'demo', code: () => code }, {}) as MobileDemo).demoHost(phone);

@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import { NodeConnection } from './node_connection';
 
-const TASSELLO = process.env.TASSELLO ?? path.resolve(__dirname, '..', '..', 'tassello');
+export const TASSELLO = process.env.TASSELLO ?? path.resolve(__dirname, '..', '..', 'tassello');
 const PASSWORD = 'correct horse battery';
 export const ADMIN = { username: 'admin', password: PASSWORD };
 

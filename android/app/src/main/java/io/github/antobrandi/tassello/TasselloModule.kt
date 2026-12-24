@@ -106,6 +106,8 @@ class TasselloModule(context: ReactApplicationContext) : NativeTasselloSpec(cont
     activity.startActivity(PanelsActivity.of(activity, Target(id, address, fingerprint), name))
   }
 
+  override fun hasDemo(): Boolean = DemoCode.isThere(reactApplicationContext)
+
   override fun scan(promise: Promise) {
     val activity = reactApplicationContext.currentActivity
     if (activity == null || scanning != null) {

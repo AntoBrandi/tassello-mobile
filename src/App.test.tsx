@@ -72,6 +72,29 @@ test('a robot nearby is added with a password, and listed with how it is', async
   expect(looking.now).toBe(0);
 });
 
+test('who has no robot may try the demo one', async () => {
+  const { list, discovery, access, scan, openPanels } = setUp();
+  const openDemo = jest.fn();
+  let tree!: ReactTestRenderer;
+  const show = (demo: (() => void) | null) =>
+    act(
+      async () =>
+        void (tree = create(
+          <App list={list} discovery={discovery} access={access} scan={scan} openPanels={openPanels} openDemo={demo} />,
+        )),
+    );
+  await show(openDemo);
+  await act(async () => labelled(tree, 'Try a demo robot').props.onPress());
+  await act(async () => labelled(tree, 'Add').props.onPress());
+  await act(async () => labelled(tree, 'Try a demo robot').props.onPress());
+  expect(openDemo).toHaveBeenCalledTimes(2);
+  await act(async () => tree.unmount());
+  // An app built without it
+  await show(null);
+  expect(labelled(tree, 'Try a demo robot')).toBeUndefined();
+  await act(async () => tree.unmount());
+});
+
 test('a certificate nobody vouches for is confirmed before the password is asked', async () => {
   const { connection, list, discovery, access, scan, openPanels } = setUp();
   connection.robots.set('https://robot:8080', { identity: identity(), fingerprint: 'abcdefghijkl', trusted: false });

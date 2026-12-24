@@ -49,6 +49,11 @@ export const discovery: Discovery = (listener) => {
 export const openPanels = ({ id, name, addresses, fingerprint }: SavedRobot): void =>
   Native.openPanels(id, name, addresses[0], fingerprint);
 
+// A robot that is not there; null: this app was built without it
+export const openDemo: (() => void) | null = Native.hasDemo()
+  ? () => Native.openPanels('demo', 'Demo robot', 'demo', null)
+  : null;
+
 export const scan = (): Promise<string | null> => Native.scan();
 
 export const phoneName = (): string => Native.phoneName();

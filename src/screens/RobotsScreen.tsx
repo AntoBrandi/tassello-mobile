@@ -22,6 +22,7 @@ export function RobotsScreen({
   onRemove,
   onAdd,
   onAddNearby,
+  onDemo,
 }: {
   cards: readonly RobotCard[];
   // Those the phone does not have
@@ -32,6 +33,8 @@ export function RobotsScreen({
   onRemove: (card: RobotCard) => void;
   onAdd: () => void;
   onAddNearby: (robot: NearbyRobot) => void;
+  // Offered while there is no robot; null: there is none
+  onDemo: (() => void) | null;
 }) {
   const theme = useTheme();
   return (
@@ -57,6 +60,7 @@ export function RobotsScreen({
             : 'No robots yet. Those on this network running Tassello appear here. Add others by their address, or by the code on their page.'}
         </Text>
       )}
+      {cards.length === 0 && onDemo && <Button label="Try a demo robot" quiet onPress={onDemo} />}
       {cards.map((card) => {
         const { text, tone } = describe(card, clock);
         const battery = card.state === 'online' ? card.summary?.battery : null;
