@@ -57,6 +57,10 @@ export interface Spec extends TurboModule {
   disconnect(id: number): void;
   // Of the phone's secure random numbers
   random(size: number): ArrayBuffer;
+  // What it had the phone keep (RobotNotes.kt); null: nothing
+  kept(key: string): string | null;
+  // null: no longer. false: too much
+  keep(key: string, text: string | null): boolean;
   copy(text: string): void;
   paste(): Promise<string>;
   // In the phone's browser: a web page only

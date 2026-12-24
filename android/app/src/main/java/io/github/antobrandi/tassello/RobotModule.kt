@@ -48,6 +48,7 @@ class RobotModule(
   // not heard
   private val connections = ConcurrentHashMap<Int, Connection>()
   private val files = PhoneFiles(context)
+  private val notes = RobotNotes(context, target.id)
   private val random = SecureRandom()
   // What JavaScript was told of and did not take yet
   private val answered = ConcurrentHashMap<Int, ByteArray>()
@@ -199,6 +200,10 @@ class RobotModule(
     val bytes = ByteArray(size.toInt().coerceIn(0, 1024)).also(random::nextBytes)
     return ArrayBuffer.arrayBufferWithCopiedBytes(ByteBuffer.wrap(bytes))
   }
+
+  override fun kept(key: String): String? = notes.read(key)
+
+  override fun keep(key: String, text: String?): Boolean = notes.write(key, text)
 
   override fun copy(text: String) {
     val clipboard = reactApplicationContext.getSystemService(ClipboardManager::class.java)

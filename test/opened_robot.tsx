@@ -32,6 +32,7 @@ export class OpenedRobot {
   readonly pages: string[] = [];
   // The phone's clipboard, over time
   readonly copied: string[] = [];
+  readonly kept = new Map<string, string>();
   // The robot's files kept on the phone, by name
   readonly saved = new Map<string, Buffer>();
   // Those chosen on the phone when asked
@@ -78,6 +79,15 @@ export class OpenedRobot {
         return { result: connection.request(target, 'POST', url, data), cancel: () => {} };
       },
       random: (size) => new Uint8Array(randomBytes(size)).buffer,
+      kept: (key) => this.kept.get(key) ?? null,
+      keep: (key, text) => {
+        if (text === null) {
+          this.kept.delete(key);
+        } else {
+          this.kept.set(key, text);
+        }
+        return true;
+      },
       copy: (text) => this.copied.push(text),
       paste: async () => this.copied.at(-1) ?? '',
       open: (url, listener) => {

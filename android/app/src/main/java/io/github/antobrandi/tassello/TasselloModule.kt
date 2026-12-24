@@ -89,6 +89,7 @@ class TasselloModule(context: ReactApplicationContext) : NativeTasselloSpec(cont
   override fun forget(id: String, address: String?, fingerprint: String?, promise: Promise) =
       work(promise) {
         client.forget(id, address?.let { Target(id, it, fingerprint) })
+        RobotNotes.remove(reactApplicationContext, id)
         null
       }
 
