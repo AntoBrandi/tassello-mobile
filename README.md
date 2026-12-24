@@ -4,9 +4,17 @@ The robots around, how they are, and their [Tassello](https://github.com/AntoBra
 panels, drawn natively. The app connects to each robot directly, and holds none of its widgets:
 each robot serves its own.
 
-**In the making.** What there is: the list of robots, with how each is; adding one, found on the
-phone's network, by its address, or by the code on its page; and their panels, with the widgets
-their Tassello draws on phones, its plugins' too. Without a robot, a simulated one the app holds.
+## Getting it
+
+Download the `.apk` of the [latest release](https://github.com/AntoBrandi/tassello-mobile/releases/latest)
+on the phone and open it: Android asks to allow the browser to install apps. It is for Android 10 and
+later, and for robots with Tassello 2.1.0 or later.
+
+- **Add a robot**: found on the phone's network, by its address, or by the code on its page (the
+  account menu, **Phones…**), which signs in too.
+- **Its panels** are there as on its page, with Tassello's widgets, and those of plugins that have
+  them for phones.
+- **Without a robot**, *Try a demo robot* shows a simulated one, which the app holds.
 
 What a robot does for the app is in Tassello's `docs/mobile.md`.
 
