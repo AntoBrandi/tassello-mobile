@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint -- --max-warnings 0
+      - run: npm test
+
+  # The Android side's tests, and an app to try, signed with the debug key
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+      - name: The contract is Tassello's
+        run: npm run sync-contract -- --check
+      - run: ./gradlew --console=plain :app:testDebugUnitTest :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+        working-directory: android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tassello-debug-key
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+
+  # Against a real Tassello, with its demo
+  robot:
+    runs-on: ubuntu-latest
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+    env:
+      TASSELLO: ${{ github.workspace }}/.tassello
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - id: tassello
+        run: echo "ref=$(node -p "require('./package.json').config.tassello")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: AntoBrandi/tassello
+          ref: ${{ steps.tassello.outputs.ref }}
+          path: .tassello
+      # rclnodejs's install generates the ROS messages' JavaScript: it needs ROS
+      - run: source /opt/ros/jazzy/setup.bash && npm ci
+        working-directory: .tassello
+      - run: npm ci --prefix mobile --ignore-scripts && npm run build:node && npm run build:mobile
+        working-directory: .tassello
+      - run: source /opt/ros/jazzy/setup.bash && npm run test:robot

@@ -1,0 +1,35 @@
+name: Prepare the app's build
+description: Node, Java and the app's packages, and the demo robot of the Tassello that package.json's config names
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 17
+    - uses: gradle/actions/setup-gradle@v6
+    - run: npm ci
+      shell: bash
+    - id: tassello
+      run: echo "ref=$(node -p "require('./package.json').config.tassello")" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - uses: actions/checkout@v7
+      with:
+        repository: AntoBrandi/tassello
+        ref: ${{ steps.tassello.outputs.ref }}
+        path: .tassello
+    # Its widgets for phones are built without ROS
+    - run: npm ci --ignore-scripts && npm ci --prefix mobile --ignore-scripts && npm run build:mobile
+      shell: bash
+      working-directory: .tassello
+    - run: npm run demo
+      shell: bash
+      env:
+        TASSELLO: ${{ github.workspace }}/.tassello
+    - run: echo "TASSELLO=${{ github.workspace }}/.tassello" >> "$GITHUB_ENV"
+      shell: bash

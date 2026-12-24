@@ -59,6 +59,15 @@ react {
  */
 def enableProguardInReleaseBuilds = false
 
+// The app's version is package.json's: 1.2.3 is Android's 1002003, which only
+// goes up
+def appVersion = new groovy.json.JsonSlurper().parse(file("../../package.json")).version
+def (major, minor, patch) = appVersion.tokenize(".")*.toInteger()
+
+// The key that signs what is given out (docs/release.md): without it, the public
+// debug key, for trying the app only
+def releaseKey = System.getenv("TASSELLO_KEYSTORE")
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -69,8 +78,8 @@ android {
         applicationId "io.github.antobrandi.tassello"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
+        versionCode major * 1000000 + minor * 1000 + patch
+        versionName appVersion
     }
     signingConfigs {
         debug {
@@ -79,15 +88,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (releaseKey) {
+            release {
+                storeFile file(releaseKey)
+                storePassword System.getenv("TASSELLO_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("TASSELLO_KEY_ALIAS") ?: "tassello"
+                keyPassword System.getenv("TASSELLO_KEY_PASSWORD") ?: System.getenv("TASSELLO_KEYSTORE_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig releaseKey ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }

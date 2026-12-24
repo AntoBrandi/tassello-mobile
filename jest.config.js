@@ -2,7 +2,7 @@
 // see test/robot.test.ts).
 const app = {
   preset: '@react-native/jest-preset',
-  modulePathIgnorePatterns: ['<rootDir>/build/'],
+  modulePathIgnorePatterns: ['<rootDir>/build/', '<rootDir>/.tassello/'],
   // Those that come as sources
   transformIgnorePatterns: ['node_modules/(?!((jest-)?react-native(-svg)?|@react-native(-community)?)/)'],
 };
