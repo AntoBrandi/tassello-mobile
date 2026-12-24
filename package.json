@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "config": {
-    "tassello": "feat/mobile"
+    "tassello": "v2.1.0"
   },
   "scripts": {
     "android": "react-native run-android",
