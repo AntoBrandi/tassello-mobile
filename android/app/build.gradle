@@ -101,7 +101,7 @@ dependencies {
     implementation("com.facebook.react:hermes-android")
     // React Native's own, of its version
     implementation("com.squareup.okhttp3:okhttp:4.9.2")
-
+    implementation(project(":gl"))
 
     // The code of a robot: ScanActivity
     implementation("androidx.camera:camera-camera2:1.7.0")

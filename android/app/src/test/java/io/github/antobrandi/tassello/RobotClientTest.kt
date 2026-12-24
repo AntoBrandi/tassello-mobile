@@ -286,19 +286,20 @@ class RobotClientTest {
       robot.files["/api/mobile/$named.js"] = code
     }
     val store = RobotCodeStore(client(), folder.root)
+    fun load() = store.list(target).map { store.codeOf(target, it) }
     serve("bar")
-    assertThrows(IOException::class.java) { store.load(target) }
+    assertThrows(IOException::class.java) { load() }
     assertEquals(0, folder.root.list()?.size)
     serve("foo")
-    repeat(2) { assertEquals(listOf(RobotCode(null, "2.0.0", "foo")), store.load(target)) }
+    repeat(2) { assertEquals(listOf("foo"), load()) }
     assertEquals(2, robot.paths().count { it == "/api/mobile/$hash.js" })
     // Changed on the phone
     folder.root.resolve("$hash.js").writeText("bar")
-    assertEquals("foo", store.load(target).single().code)
+    assertEquals("foo", load().single())
     // A name that leaves the folder
     serve("foo", "../$hash")
-    assertThrows(IOException::class.java) { store.load(target) }
+    assertThrows(IOException::class.java) { load() }
     robot.key = null
-    assertEquals("The robot signed this phone out", assertThrows(IOException::class.java) { store.load(target) }.message)
+    assertEquals("The robot signed this phone out", assertThrows(IOException::class.java) { load() }.message)
   }
 }

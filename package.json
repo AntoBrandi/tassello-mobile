@@ -50,7 +50,7 @@
   "description": "The Tassello app for Android: the robots around, how they are, and their panels, drawn natively",
   "codegenConfig": {
     "name": "TasselloSpec",
-    "type": "modules",
+    "type": "all",
     "jsSrcsDir": "src/native",
     "android": {
       "javaPackageName": "io.github.antobrandi.tassello"

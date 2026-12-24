@@ -17,10 +17,15 @@ import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
+import java.io.IOException
 import java.nio.ByteBuffer
+import java.security.SecureRandom
+import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.Call
 import okhttp3.Response
@@ -43,25 +48,46 @@ class RobotModule(
   // not heard
   private val connections = ConcurrentHashMap<Int, Connection>()
   private val files = PhoneFiles(context)
+  private val random = SecureRandom()
   // What JavaScript was told of and did not take yet
   private val answered = ConcurrentHashMap<Int, ByteArray>()
   private val ids = AtomicInteger()
   private val transfers = ConcurrentHashMap<Int, Call>()
+  // The modules' parts, by hash
+  private val parts = ConcurrentHashMap<String, Part>()
 
   override fun modules(promise: Promise) =
       work(promise) {
         val list = Arguments.createArray()
-        for (module in code.load(target)) {
+        val modules = code.list(target)
+        // Not waited for: they are seldom shown
+        for (module in modules.filter { it.part != null }) {
+          parts[module.hash] = Part(module, workers.submit(Callable { code.codeOf(target, module) }))
+        }
+        for (module in modules) {
           list.pushMap(
               Arguments.createMap().apply {
                 putString("plugin", module.plugin)
+                putString("part", module.part)
                 putString("version", module.version)
-                putString("code", module.code)
+                putString("hash", module.hash)
+                putString("code", if (module.part == null) code.codeOf(target, module) else null)
               }
           )
         }
         list
       }
+
+  // Here by then, mostly: else JavaScript waits for it
+  override fun part(hash: String): String {
+    val part = parts[hash] ?: throw IOException("The robot has no such code")
+    return try {
+      part.code.get()
+    } catch (_: ExecutionException) {
+      // Once more, the network being back
+      code.codeOf(target, part.module)
+    }
+  }
 
   override fun request(method: String, path: String, body: String?, promise: Promise) =
       work(promise) { toMap(client.request(target, method, path, body, patient = true)) }
@@ -168,6 +194,11 @@ class RobotModule(
         putInt("status", answer.status)
         putString("body", answer.body)
       }
+
+  override fun random(size: Double): ArrayBuffer {
+    val bytes = ByteArray(size.toInt().coerceIn(0, 1024)).also(random::nextBytes)
+    return ArrayBuffer.arrayBufferWithCopiedBytes(ByteBuffer.wrap(bytes))
+  }
 
   override fun copy(text: String) {
     val clipboard = reactApplicationContext.getSystemService(ClipboardManager::class.java)
@@ -299,6 +330,8 @@ class RobotModule(
 
     override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = say("closed", t.message.orEmpty(), GONE)
   }
+
+  private class Part(val module: RobotCode, val code: Future<String>)
 
   private fun work(promise: Promise, task: () -> Any?) {
     workers.execute {

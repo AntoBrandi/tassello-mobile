@@ -30,7 +30,7 @@ fun robotEngine(context: Context, robot: ReactPackage, failed: (Exception) -> Un
       DefaultReactHostDelegate(
           jsMainModulePath = "index",
           jsBundleLoader = JSBundleLoader.createAssetLoader(context, "assets://index.android.bundle", true),
-          reactPackages = listOf(DrawingPackage(), RNSkiaPackage(), RNGestureHandlerPackage(), ShapesPackage(), robot),
+          reactPackages = listOf(DrawingPackage(), RNSkiaPackage(), RNGestureHandlerPackage(), ShapesPackage(), GlPackage(), robot),
           exceptionHandler = failed,
           turboModuleManagerDelegateBuilder = DefaultTurboModuleManagerDelegate.Builder(),
       )

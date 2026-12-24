@@ -4,7 +4,15 @@
 
 import { TurboModuleRegistry, type CodegenTypes, type TurboModule } from 'react-native';
 
-export type NativeModuleCode = Readonly<{ plugin: string | null; version: string; code: string }>;
+// part: null, or its name if it is run when the module first asks for it: its
+// code is null, and got with part(hash)
+export type NativeModuleCode = Readonly<{
+  plugin: string | null;
+  part: string | null;
+  version: string;
+  hash: string;
+  code: string | null;
+}>;
 export type NativeRobotAnswer = Readonly<{ status: number; body: string }>;
 // id: connect's. kind: open, text (data: the message), frame (takeFrame has it) or closed (data:
 // why; code: a WebSocket's, 4401 when the robot signed the phone out)
@@ -21,6 +29,7 @@ export interface Spec extends TurboModule {
   // What the robot gives phones to run, in order: each is what the robot said it
   // is
   modules(): Promise<ReadonlyArray<NativeModuleCode>>;
+  part(hash: string): string;
   // path: on the robot, nowhere else
   request(method: string, path: string, body: string | null): Promise<NativeRobotAnswer>;
   // What it answers a GET, as it is
@@ -46,6 +55,8 @@ export interface Spec extends TurboModule {
   // The next binary message, null if none waits
   takeFrame(id: number): ArrayBuffer | null;
   disconnect(id: number): void;
+  // Of the phone's secure random numbers
+  random(size: number): ArrayBuffer;
   copy(text: string): void;
   paste(): Promise<string>;
   // In the phone's browser: a web page only

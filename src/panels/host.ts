@@ -51,6 +51,7 @@ export function robotHost(robot: MobileHost['robot']): MobileHost {
     pick: async () => [...(await Robot.pick())],
     readText: (file) => Robot.readText(file.id),
     upload: (file, path, progress) => transfer(progress, (id) => Robot.upload(id, file.id, path)),
+    random: (size) => Robot.random(size),
     copy: (text) => Robot.copy(text),
     paste: () => Robot.paste(),
     open(path, listener) {

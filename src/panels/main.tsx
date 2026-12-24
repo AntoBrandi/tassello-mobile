@@ -11,6 +11,7 @@ import * as gestures from 'react-native-gesture-handler';
 import Robot from '../native/NativeRobot';
 import { useTheme } from '../screens/theme';
 import { closeOpenings } from './closed';
+import { gl } from './gl';
 import { robotHost } from './host';
 import { load, type RobotPanels } from './load';
 import { reactNative, shapes } from './shared';
@@ -22,6 +23,7 @@ const SHARED = {
   'react-native-svg': shapes,
   '@shopify/react-native-skia': skia,
   'react-native-gesture-handler': gestures,
+  'tassello/gl': gl,
 };
 
 type State =
@@ -52,7 +54,8 @@ export function Panels({ name, address }: { name: string; address: string }) {
     Robot.modules()
       .then((modules) => {
         closeOpenings();
-        return load(modules, SHARED, host);
+        const files = modules.map(({ code, hash, ...module }) => ({ ...module, code: () => code ?? Robot.part(hash) }));
+        return load(files, SHARED, host);
       })
       .then(
         (panels) => current && setState(panels ? { kind: 'shown', panels } : { kind: 'none' }),

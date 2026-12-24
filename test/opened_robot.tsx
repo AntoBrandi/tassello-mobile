@@ -1,6 +1,7 @@
 // A robot's panels, those a real Tassello gives phones, run as the app runs
 // them (load.ts): what is on the screen, and what a person does there
 
+import { randomBytes } from 'crypto';
 import * as React from 'react';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
@@ -76,6 +77,7 @@ export class OpenedRobot {
         progress(data.length);
         return { result: connection.request(target, 'POST', url, data), cancel: () => {} };
       },
+      random: (size) => new Uint8Array(randomBytes(size)).buffer,
       copy: (text) => this.copied.push(text),
       paste: async () => this.copied.at(-1) ?? '',
       open: (url, listener) => {
@@ -89,7 +91,10 @@ export class OpenedRobot {
     };
     const { modules } = JSON.parse((await host.request('GET', '/api/mobile', null)).body) as MobileCode;
     const code = await Promise.all(
-      modules.map(async ({ plugin, version, url }) => ({ plugin, version, code: (await host.request('GET', url, null)).body })),
+      modules.map(async ({ plugin, part, version, url }) => {
+        const { body } = await host.request('GET', url, null);
+        return { plugin, part, version, code: () => body };
+      }),
     );
     const shared = {
       react: React,
@@ -98,6 +103,7 @@ export class OpenedRobot {
       'react-native-svg': shapes,
       '@shopify/react-native-skia': await loadSkia(),
       'react-native-gesture-handler': gestures,
+      'tassello/gl': { GlSurface: () => null },
     };
     const { Panels, plugins } = load(code, shared, host)!;
     await act(async () => void (this.tree = create(<Panels plugins={plugins} />)));

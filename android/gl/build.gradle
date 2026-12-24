@@ -1,0 +1,47 @@
+// WebGL 2 for a robot's code, over OpenGL ES 3: a view it draws in with
+// three.js. src/main/cpp/expo-gl is Expo's (README.md there).
+
+apply plugin: "com.android.library"
+apply plugin: "org.jetbrains.kotlin.android"
+
+def architectures = (findProperty("reactNativeArchitectures") ?: "armeabi-v7a,arm64-v8a,x86_64").split(",")
+
+android {
+    namespace "io.github.antobrandi.tassello.gl"
+    compileSdk rootProject.ext.compileSdkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    ndkVersion rootProject.ext.ndkVersion
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        externalNativeBuild {
+            cmake {
+                arguments "-DANDROID_STL=c++_shared"
+                abiFilters(*architectures)
+            }
+        }
+    }
+    buildFeatures {
+        prefab true
+    }
+    externalNativeBuild {
+        cmake {
+            path "src/main/cpp/CMakeLists.txt"
+        }
+    }
+    // The app has them, from React Native
+    packagingOptions {
+        jniLibs.excludes += ["**/libc++_shared.so", "**/libjsi.so"]
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+dependencies {
+    // For jsi
+    implementation("com.facebook.react:react-android")
+}

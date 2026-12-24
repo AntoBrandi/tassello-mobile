@@ -6,14 +6,15 @@ import java.security.MessageDigest
 import org.json.JSONObject
 
 // A module of a robot's widgets, as MobileModule of src/contract/mobile.ts;
-// plugin: null for Tassello's own
-data class RobotCode(val plugin: String?, val version: String, val code: String)
+// plugin: null for Tassello's own; part: null for the module itself
+data class RobotCode(val plugin: String?, val part: String?, val version: String, val hash: String, val url: String)
 
 // What a robot serves phones to run (GET /api/mobile), each file kept by its
 // hash: fetched again once it changed, and never run if it is not what the robot
 // said it is.
 class RobotCodeStore(private val client: RobotClient, private val dir: File) {
-  fun load(target: Target): List<RobotCode> {
+  // What there is to run, not yet its code
+  fun list(target: Target): List<RobotCode> {
     val answer = client.request(target, "GET", "/api/mobile", null)
     if (answer.status != 200) {
       throw IOException(if (answer.status == 401) "The robot signed this phone out" else "The robot serves no widgets for phones")
@@ -21,10 +22,12 @@ class RobotCodeStore(private val client: RobotClient, private val dir: File) {
     val modules = JSONObject(answer.body).getJSONArray("modules")
     return (0 until modules.length()).map { i ->
       val module = modules.getJSONObject(i)
-      val plugin = if (module.isNull("plugin")) null else module.getString("plugin")
-      RobotCode(plugin, module.getString("version"), String(fileOf(target, module.getString("hash"), module.getString("url"))))
+      fun named(key: String) = if (module.isNull(key)) null else module.getString(key)
+      RobotCode(named("plugin"), named("part"), module.getString("version"), module.getString("hash"), module.getString("url"))
     }
   }
+
+  fun codeOf(target: Target, module: RobotCode): String = String(fileOf(target, module.hash, module.url))
 
   private fun fileOf(target: Target, hash: String, path: String): ByteArray {
     if (!HASH.matches(hash)) {
