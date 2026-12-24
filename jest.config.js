@@ -8,6 +8,8 @@ const app = {
 };
 
 module.exports = {
+  // The first test of a file loads the whole app, slowly where nothing is cached
+  testTimeout: 30_000,
   projects: [
     { ...app, displayName: 'app', testMatch: ['<rootDir>/src/**/*.test.{ts,tsx}'] },
     { ...app, displayName: 'robot', testEnvironment: 'node', testMatch: ['<rootDir>/test/**/*.test.{ts,tsx}'] },
