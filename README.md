@@ -10,6 +10,13 @@ their Tassello draws on phones, its plugins' too. Without a robot, a simulated o
 
 What a robot does for the app is in Tassello's `docs/mobile.md`.
 
+## Known limits
+
+- **Large Collada models hold a panel up** while the Robot Viewer opens. A robot's `.dae` files are
+  read in one go, and nothing else runs meanwhile, a joystick on the same panel included: 2.4 s on the
+  emulator for the RealSense D435's, of 15.8 MB. Binary STL files are read a little at a time: prefer
+  them, or lighter models. To do: have the robot convert these files to a lighter format.
+
 ## How it is made
 
 | | |
